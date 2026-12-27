@@ -136,39 +136,52 @@ export function draw(c, app, s) {
   glow(150, 25, 205, "#e8916b23");
   glow(0, 380, 264, (perfect ? gold : col) + (up ? "2c" : "1d"));
   if (perfect) glow(0, 520, 225, "#f0c86e5c");
-  function peach(x, y, z, expression) {
+  function peach(x, y, z, expression, widen = 0) {
     c.save();
     c.translate(x, y);
-    c.scale(
-      z * (end ? 1 : 1.07 - 0.16 * tension),
-      z * (end ? 1 : 0.92 + 0.16 * tension),
-    );
+    c.scale(z, z);
+    // Anchor the limbs. Only the lobes and facial landmarks draw inward.
+    const pull = end ? 0.4 : tension;
+    const side = 65 - 15 * pull;
+    const notch = -30 - 16 * pull;
+    const base = 54 - 6 * pull;
+    const open = Math.max(0, 1 - 2 * expression);
+    const squeeze = Math.max(0, 2 * expression - 1);
 
     for (const d of [-1, 1]) {
       oval(d * 29, 49, 15, 10, "#e46b94", "#6b1d42", 2.5);
-      oval(d * 59, 18 - 23 * tension, 12, 14, "#f49ab5", "#6b1d42", 2.5);
+      oval(d * 59, 10, 12, 14, "#f49ab5", "#6b1d42", 2.5);
     }
     const g = c.createRadialGradient(-20, -30, 1, 0, 0, 76);
     ["#ffe3ee", "#ffb2cb", "#f080a6", "#c42b68"].forEach((v, j) =>
       g.addColorStop([0, 0.42, 0.81, 1][j], v),
     );
     c.beginPath();
-    c.moveTo(0, -46);
-    c.bezierCurveTo(-62, -75, -100, 49, -23, 54);
-    c.quadraticCurveTo(0, 51, 20, 54);
-    c.bezierCurveTo(99, 57, 64, -77, 0, -46);
+    const crest = 28 - 12 * pull;
+    const crown = -50 - 4 * pull;
+    const shoulder = crest + (side - crest) * 0.64;
+    c.moveTo(0, notch);
+    c.bezierCurveTo(-8, notch - 9 + 4 * pull, -crest * 0.55, crown, -crest, crown);
+    c.bezierCurveTo(-shoulder, crown, -side, -25, -side, 4);
+    c.bezierCurveTo(-side, 33, -side + 17, base, -19, base);
+    c.quadraticCurveTo(0, base - 3, 19, base);
+    c.bezierCurveTo(side - 17, base, side, 33, side, 4);
+    c.bezierCurveTo(side, -25, shoulder, crown, crest, crown);
+    c.bezierCurveTo(crest * 0.55, crown, 8, notch - 9 + 4 * pull, 0, notch);
     path(g, "#6b1d42", 3);
     c.beginPath();
-    c.moveTo(-9, -49);
-    c.quadraticCurveTo(9, -44, 5, -23);
+    c.moveTo(0, notch);
+    c.quadraticCurveTo(7, notch + 7, 3, -14 - 7 * pull);
     path(null, "#b32b5e", 2.5);
     c.save();
+    c.translate(-10 + 8 * pull, 1);
     c.rotate(-0.56);
     oval(8, -39, 11, 5, "#fff7eecc");
     c.restore();
     for (const d of [-1, 1]) {
       c.save();
       c.scale(d, 1);
+      c.translate(5 - 12 * pull, 0);
       oval(40, 20, 12, 7, "#d95287");
       for (let j = 0; j < 3; j++) {
         c.beginPath();
@@ -177,11 +190,11 @@ export function draw(c, app, s) {
         path(null, "#ffbed4", 1.5);
       }
       // Flatten the open eye before folding it into the squeeze.
-      const open = Math.max(0, 1 - 2 * expression);
-      const squeeze = Math.max(0, 2 * expression - 1);
       if (open > 0) {
-        oval(26, 4, 7 + 5.5 * (1 - open), 2.5 + 8 * open, "#3a1228");
-        oval(26 - d * 2, 4 - 4 * open, 2.4 * open, 2.6 * open, "#fff9f3");
+        const height = open * (8 + 4 * widen);
+        oval(26, 4, 12.5 - open * (5.5 - 3.5 * widen), 2.5 + height, "#3a1228");
+        const shine = open * (2.5 + widen);
+        oval(26 - d * 2, 4 - height / 2, shine, shine, "#fff9f3");
       } else {
         c.beginPath();
         c.moveTo(36, 4 - 9 * squeeze);
@@ -191,21 +204,26 @@ export function draw(c, app, s) {
       }
       c.restore();
     }
-    const width = 6 + 4 * expression,
-      lip = 18 - 9 * expression;
+    if (open > 0 && !end) {
+      const radius = (2.5 + 5.5 * widen) * open;
+      oval(0, 18 + 3 * widen, 6 + 2 * widen, radius, "#741e40", "#4a1530", 2.5);
+      oval(0, 18 + 3 * widen + radius * 0.52, 3.5 * open, radius * 0.32, "#ff96af");
+    } else {
+      const width = 6 + 4 * squeeze, lip = 18 - 9 * squeeze;
+      c.beginPath();
+      c.moveTo(-width, 18);
+      c.quadraticCurveTo(-width / 2, lip, 0, 18);
+      c.quadraticCurveTo(width / 2, lip, width, 18);
+      path(null, "#4a1530", 3);
+    }
     c.beginPath();
-    c.moveTo(-width, 18);
-    c.quadraticCurveTo(-width / 2, lip, 0, 18);
-    c.quadraticCurveTo(width / 2, lip, width, 18);
-    path(null, "#4a1530", 3);
+    c.moveTo(0, notch);
+    c.quadraticCurveTo(0, -74, 41, -68);
+    c.quadraticCurveTo(28, -46, 0, notch);
+    path(gradient(-70, 32, "#b8f3d9", "#5cb89c"), "#294f47", 2.6);
     c.beginPath();
-    c.moveTo(0, -47);
-    c.quadraticCurveTo(10, -80, 47, -67);
-    c.quadraticCurveTo(30, -39, 0, -47);
-    path(gradient(-70, 23, "#b8f3d9", "#5cb89c"), "#294f47", 2.6);
-    c.beginPath();
-    c.moveTo(1, -47);
-    c.lineTo(28, -60);
+    c.moveTo(1, notch - 1);
+    c.quadraticCurveTo(8, -52, 24, -61);
     path(null, "#366659", 2);
     if (end) {
       poly(
@@ -291,9 +309,13 @@ export function draw(c, app, s) {
       star(j * 86, -33 * j, 3, white);
     }
     // One continuous breath per group. Beat and score effects stay on the track.
-    const ease = (1 - Math.cos(PI * Math.min(1, cycle.position / 420))) / 2;
-    const expression = t < LEAD ? 0 : up ? ease : 1 - ease;
-    peach(0, 5 - 9 * tension, 1, expression);
+    const ease = (ms) => (1 - Math.cos(PI * Math.max(0, Math.min(1, ms)))) / 2;
+    const phaseMs = cycle.position;
+    const widen = up ? ease(phaseMs / 350) * (1 - ease((phaseMs - 550) / 320)) : 0;
+    const expression = t < LEAD ? 0 : up
+      ? ease((phaseMs - 550) / 640)
+      : 1 - ease(phaseMs / 540);
+    peach(0, 1, 1, expression, widen);
     txt(up ? "呼气" : "吸气", -129, -8, 25, col);
     txt("呼 吸", -129, 19, 12, dim);
     txt(up ? "上提" : "放松", 129, -8, 25, col);

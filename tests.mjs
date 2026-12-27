@@ -86,7 +86,7 @@ for (const [time, held, position, sound] of [
   [1800, false, 200, null],
   [3600, true, 2000, "right"],
   [4100, true, 2000, null],
-  [5100, false, 1000, "middle"],
+  [5100, false, 1000, null],
   [6100, false, 0, "left"],
   [6500, false, 0, null],
 ]) {
@@ -101,5 +101,14 @@ for (let t = 0; t <= 37000; t += 10) {
   if (ping) pings.push(ping);
   all.held = cycleAt(t).up;
 }
-assert.deepEqual(pings, Array(9).fill(["middle", "right", "middle", "left"]).flat());
-console.log("Reversal, clamp and 18 midpoint + 18 endpoint cues OK");
+assert.deepEqual(pings, Array(9).fill(["right", "left"]).flat());
+console.log("Reversal, clamp and silent midpoint and 18 endpoint cues OK");
+const partial = round();
+partial.held = true;
+assert.equal(moveFill(partial, 1100), null);
+partial.held = false;
+assert.equal(moveFill(partial, 1300), null);
+assert.equal(moveFill(partial, 2199), null);
+assert.equal(moveFill(partial, 2200), "left");
+assert.equal(moveFill(partial, 3500), null);
+console.log("Partial hold returns left without a right endpoint cue OK");

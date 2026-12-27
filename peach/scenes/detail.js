@@ -12,7 +12,6 @@ export function createScene() {
   const tones = {};
   function stopTones() {
     tones.left.pause();
-    tones.middle.pause();
     tones.right.pause();
   }
   let app,
@@ -77,7 +76,7 @@ export function createScene() {
       play(cue);
     }
   }
-  const cueLevel = 0.32;
+  const cueLevel = 0.50;
   let cueStarted = false,
     fadeLevel = 0,
     rampAt = 0,
@@ -149,8 +148,6 @@ export function createScene() {
         record = Number(localStorage.getItem("peach.holds4.best")) || 0;
       } catch {}
       tones.left = new Audio("detail/assets/left.mp3");
-      tones.middle = new Audio("detail/assets/middle.mp3");
-      tones.middle.volume = 0.28;
       tones.right = new Audio("detail/assets/right.mp3");
       tones.left.volume = tones.right.volume = 0.21;
       music = new Audio("detail/assets/breeze.mp3");

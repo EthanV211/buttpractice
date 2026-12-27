@@ -22,11 +22,17 @@ breath=.036*air(96)+.012*lift*air(32)
 sweep=env*(.097*tone+breath)
 subprocess.run(['ffmpeg','-loglevel','error','-y','-f','f32le','-ar',str(sr),'-ac','1','-i','-','-b:a','96k',str(out/'cycle.mp3')],input=sweep.astype('<f4').tobytes(),check=True)
 
-# Short, soft progress cues. No click at either end of the envelope.
-for name, hz in [('left', 392), ('middle', 493.88), ('right', 587.33)]:
+# Short, soft endpoint cues. No click at either end of the envelope.
+for name, hz in [('left', 392), ('right', 587.33)]:
     u = np.arange(int(.32 * sr)) / sr
     envelope = np.sin(np.minimum(1, u / .025) * np.pi / 2)**2 * np.exp(-13*u)
     envelope *= np.minimum(1, (.32-u)/.05)
     phase = 2*np.pi*hz*u
     ping = .24 * envelope * (np.sin(phase) + .14*np.sin(phase*2.01))
+    # Mix a separate soft tap into each endpoint to avoid playback skew.
+    # Keep the original bell and the continuous cycle cue unchanged.
+    attack = np.sin(np.minimum(1, u / .007) * np.pi / 2)**2
+    body = 2*np.pi*(hz*.75*u + .85*(1-np.exp(-95*u)))
+    tap = np.sin(body)*np.exp(-34*u) + .42*np.sin(body*2.65)*np.exp(-53*u)
+    ping += .25 * attack * tap
     subprocess.run(['ffmpeg','-loglevel','error','-y','-f','f32le','-ar',str(sr),'-ac','1','-i','-','-b:a','96k',str(out/(name+'.mp3'))], input=ping.astype('<f4').tobytes(), check=True)

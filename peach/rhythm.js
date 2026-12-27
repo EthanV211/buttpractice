@@ -123,9 +123,5 @@ export function moveFill(r, ms) {
   if (before === r.fillMs) return null;
   if (r.fillMs === PHASE) return "right";
   if (r.fillMs === 0) return "left";
-  const mid = PHASE / 2;
-  if ((before < mid && r.fillMs >= mid) || (before > mid && r.fillMs <= mid)) {
-    return "middle";
-  }
   return null;
 }
