@@ -1,15 +1,55 @@
+import { tracks, orbit } from "../tracks.js";
 import { draw, inside } from "../stage.js";
 import {
   moveFill,
   round,
   edge,
   advance,
-  PERIOD,
   DURATION,
   LEAD,
 } from "../rhythm.js";
 export function createScene() {
   const tones = {};
+  let track = orbit, previewing = false, previewStart = 0;
+  function stopPreview() {
+    previewing = false;
+    music?.pause();
+  }
+  function select(next) {
+    stopPreview();
+    cue?.pause();
+    track = next;
+    r = round(track);
+    record = 0;
+    try {
+      record = Number(localStorage.getItem(track.record)) || 0;
+    } catch {}
+    music = new Audio("detail/assets/" + track.id + ".mp3");
+    music.volume = 0.68;
+    cue = new Audio("detail/assets/" + track.cue + ".mp3");
+    cue.volume = cueLevel;
+  }
+  function picker() {
+    mode = "pick";
+    t = 0;
+    finger = null;
+    cue.pause();
+    miss.pause();
+    stopTones();
+    r = round(track);
+  }
+  function audition(next) {
+    if (next === track && previewing) {
+      stopPreview();
+      return;
+    }
+    if (next !== track) select(next);
+    previewStart = performance.now();
+    previewing = true;
+    blocked = false;
+    try { music.currentTime = 0; } catch {}
+    play(music);
+  }
   function stopTones() {
     tones.left.pause();
     tones.right.pause();
@@ -32,10 +72,10 @@ export function createScene() {
   function play(a) {
     try {
       a.play()?.catch?.(() => {
-        if (a === music) blocked = true;
+        if (a === music && (mode !== "pick" || previewing)) blocked = true;
       });
     } catch {
-      if (a === music) blocked = true;
+      if (a === music && (mode !== "pick" || previewing)) blocked = true;
     }
   }
   function syncAudio() {
@@ -58,7 +98,7 @@ export function createScene() {
       return;
     }
     const pos = t - cueAt;
-    if (pos >= PERIOD) {
+    if (pos >= track.period) {
       cue.pause();
       cueAt = null;
       return;
@@ -71,7 +111,7 @@ export function createScene() {
     if (pos >= 0 && !cueStarted) {
       cueStarted = true;
       try {
-        cue.currentTime = (t - LEAD) / 1000;
+        cue.currentTime = (track === orbit ? t - LEAD : pos) / 1000;
       } catch {}
       play(cue);
     }
@@ -82,7 +122,8 @@ export function createScene() {
     rampAt = 0,
     atFullVolume = false;
   function begin() {
-    r = round();
+    stopPreview();
+    r = round(track);
     fadeAt = null;
     t = 0;
     mode = "run";
@@ -100,6 +141,7 @@ export function createScene() {
     start = performance.now();
   }
   function pause() {
+    if (mode === "pick") return stopPreview();
     if (mode !== "run") return;
     mode = "pause";
     music.pause();
@@ -137,26 +179,20 @@ export function createScene() {
       music.pause();
       record = Math.max(record, r.score);
       try {
-        localStorage.setItem("peach.dream.best", String(record));
+        localStorage.setItem(track.record, String(record));
       } catch {}
     }
   }
   return {
     mount(a) {
       app = a;
-      try {
-        record = Number(localStorage.getItem("peach.dream.best")) || 0;
-      } catch {}
       tones.left = new Audio("detail/assets/left.mp3");
       tones.right = new Audio("detail/assets/right.mp3");
       tones.left.volume = tones.right.volume = 0.21;
-      music = new Audio("detail/assets/dream.mp3");
-      music.volume = 0.68;
-      cue = new Audio("detail/assets/cycle.mp3");
-      cue.volume = cueLevel;
       miss = new Audio("detail/assets/220.mp3");
       miss.volume = 0.22;
-      begin();
+      select(orbit);
+      picker();
     },
     unmount() {
       pause();
@@ -166,11 +202,16 @@ export function createScene() {
     },
     cancelPress: pause,
     update() {
+      if (mode === "pick" && previewing) {
+        t = performance.now() - previewStart;
+        if (blocked || t >= DURATION) stopPreview();
+        return true;
+      }
       tick();
       return mode === "run";
     },
     render(c) {
-      areas = draw(c, app, { t, r, mode, record });
+      areas = draw(c, app, { t, r, mode, record, previewing, blocked });
     },
     onPointer(type, p, e) {
       if (type !== "pointermove") app.invalidate();
@@ -178,6 +219,12 @@ export function createScene() {
       const down = type === "pointerdown";
       if (down) {
         if (finger != null || !app.isPointInteractive(p)) return;
+        if (mode === "pick") {
+          const index = areas.rows.findIndex(row => inside(p, row));
+          if (index >= 0) audition(tracks[index]);
+          else if (inside(p, areas.button)) begin();
+          return;
+        }
         if (mode !== "run") {
           if (
             !inside(p, areas.button) &&
@@ -185,7 +232,7 @@ export function createScene() {
           )
             return;
           if (mode === "end") {
-            begin();
+            picker();
             return;
           }
           mode = "run";

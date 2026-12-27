@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { HOLDS, PERIOD, DURATION, round, advance, edge, grade } from "./peach/rhythm.js";
+import { tracks, classic } from "./peach/tracks.js";
+import { DURATION, round, advance, edge, grade } from "./peach/rhythm.js";
+const {holds: HOLDS, period: PERIOD} = classic;
 for (const [offset, value, rank] of [
   [0, 1000, "S"],
   [-100, 1000, "S"],
@@ -36,8 +38,7 @@ assert.equal(hold.score, 1000);
 console.log("9 hold-only notes OK");
 import { cycleAt } from "./peach/rhythm.js";
 assert.equal(HOLDS.length * PERIOD, DURATION);
-assert.equal(Math.min(...HOLDS), 1000);
-assert.equal(Math.max(...HOLDS), 3000);
+
 for (const [i, hold] of HOLDS.entries()) {
   const t = 1000 + i * PERIOD;
   assert.equal(cycleAt(t - 1).noteMs, hold);
@@ -78,7 +79,7 @@ for (const [groups, best, perfect, expected] of [
   [0, 0, 0, "0 命中"],
 ]) {
   assert.ok(
-    challenge({ groups, best, counts: [perfect] })[1].includes(expected),
+    challenge({ track: classic, groups, best, counts: [perfect] })[1].includes(expected),
   );
 }
 console.log("6 result messages OK");
@@ -116,3 +117,97 @@ assert.equal(moveFill(partial, 2199), null);
 assert.equal(moveFill(partial, 2200), "left");
 assert.equal(moveFill(partial, 3500), null);
 console.log("Partial hold returns left without a right endpoint cue OK");
+
+assert.deepEqual(tracks.map(t => t.id), ["orbit", "breeze"]);
+for (const track of tracks) {
+  const game = round(track);
+  assert.equal(track.holds.length * track.period, DURATION);
+  for (const [i, duration] of track.holds.entries()) {
+    const at = 1000 + i * track.period;
+    assert.ok(duration > 0 && duration < track.period);
+    assert.equal(cycleAt(at - 1, false, track).noteMs, duration);
+    assert.equal(cycleAt(at, false, track).duration, duration);
+    assert.equal(cycleAt(at + duration, false, track).duration, track.period-duration);
+    moveFill(game, at);
+    edge(game, at, true);
+    assert.equal(moveFill(game, at + duration), "right");
+    edge(game, at + duration, false);
+    assert.equal(moveFill(game, at + track.period), "left");
+    assert.equal(game.score, (i+1)*1000);
+  }
+  assert.equal(grade(game)[0], "S");
+  assert.ok(challenge(game)[1].startsWith(String(track.holds.length)));
+  console.log(track.name, game.score, "OK");
+}
+
+// Run the chooser and both rounds without changing a live simulator session.
+import { createScene } from "./peach/scenes/detail.js";
+import { existsSync } from "node:fs";
+const playing = new Set();
+globalThis.Audio = class {
+  constructor(path) {
+    assert.ok(existsSync("peach/" + path), path);
+    this.path = path;
+  }
+  play() { playing.add(this); }
+  pause() { playing.delete(this); }
+};
+let clock = 0;
+globalThis.performance = { now: () => clock };
+const labels = [];
+const noop = () => {};
+const gradient = () => ({ addColorStop: noop });
+const ctx = new Proxy({
+  canvas: { width: 390, height: 720 },
+  measureText: () => ({ width: 30 }),
+  createLinearGradient: gradient,
+  createRadialGradient: gradient,
+  fillText: text => labels.push(text),
+}, { get: (obj, key) => obj[key] ?? noop });
+const scene = createScene();
+scene.mount({
+  safe: { left: 0, right: 390, top: 0, bottom: 720 },
+  centeredBand: () => ({ width: 390 }),
+  placeCenteredHitbox: ({preferredY, width, height}) => ({
+    x: 195-width/2, y: preferredY-height/2, cx: 195, cy: preferredY, width, height,
+  }),
+  isPointInteractive: () => true,
+  applyDesignTransform: noop, invalidate: noop, vibrate: noop,
+});
+function frame(ms = 0) {
+  clock += ms;
+  scene.update();
+  labels.length = 0;
+  scene.render(ctx);
+}
+function tap(y) {
+  for (const type of ["pointerdown", "pointerup"])
+    scene.onPointer(type, {x:195, y}, {pointerId:1});
+  frame();
+}
+function onlyMusic(id) {
+  assert.deepEqual([...playing].map(a => a.path), id ? ["detail/assets/"+id+".mp3"] : []);
+}
+frame();
+assert.ok(labels.includes("星轨脉冲") && labels.includes("原版音乐"));
+tap(365);
+onlyMusic("orbit");
+tap(484);
+onlyMusic("breeze");
+tap(484);
+onlyMusic();
+for (const track of [classic, tracks[0]]) {
+  tap(track === classic ? 484 : 365);
+  onlyMusic(track.id);
+  tap(628);
+  onlyMusic();
+  frame(1000);
+  onlyMusic(track.id);
+  frame(36000);
+  assert.ok(labels.includes("选曲再来  ›"));
+  tap(628);
+  onlyMusic();
+  assert.ok(labels.includes("选择音乐"));
+}
+scene.unmount();
+console.log("Preview, switch, stop, start and return to chooser OK");

@@ -1,4 +1,5 @@
-import { challenge, grade, cycleAt, GROUPS, LEAD } from "./rhythm.js";
+import { tracks, orbit } from "./tracks.js";
+import { challenge, grade, cycleAt, LEAD } from "./rhythm.js";
 const apricot = "#f2a682",
   cyan = "#8ce8c7",
   gold = "#f0c86e",
@@ -16,7 +17,8 @@ export function draw(c, app, s) {
   const { t, demo, r, mode } = s,
     end = mode === "end",
     paused = mode === "pause";
-  const cycle = cycleAt(t, demo),
+  const track = r?.track ?? orbit, groups = track.holds.length;
+  const cycle = cycleAt(t, demo, track),
     { up, progress, tension } = cycle,
     f = progress,
     col = up ? apricot : cyan;
@@ -244,12 +246,48 @@ export function draw(c, app, s) {
     }
     c.restore();
   }
+  if (mode === "pick") {
+    const w = Math.min(168, band(250, 560));
+    const pulse = s.previewing ? Math.sin(t * Math.PI * 2 * track.bpm / 60000) : 0;
+    glow(0, 118, 150, cyan + "2f");
+    for (const radius of [87, 96])
+      oval(0, 118, radius, radius, null, cyan + "40", 1.5);
+    peach(0, 118, .98 + .035 * pulse, .12);
+    star(-83, 74, 8, gold);
+    star(85, 165, 6, cyan);
+    txt("选择音乐", 0, 249, 30);
+    txt("点击曲目试听，再次点击停止", 0, 285, 15, dim);
+    areas.rows = tracks.map((item, i) => {
+      const y = 365 + i * 119;
+      const selected = track === item, playing = selected && s.previewing;
+      const color = i === 0 ? cyan : apricot;
+      rect(-w, y-50, w*2, 100, 22, selected ? "#23483f" : "#192f2c", selected ? color : "#39504d");
+      const x = -w + 41;
+      oval(x, y, 24, 24, color + "20");
+      if (playing) {
+        for (const dx of [-7, 3]) rect(x+dx, y-9, 4, 18, 2, color);
+      } else poly([[x-6,y-10],[x+10,y],[x-6,y+10]],color);
+      txt(item.name, x+39, y-14, 21, white, "left", 800, 2*w-130);
+      txt(item.bpm + " BPM  ·  " + item.holds.length + " 组  ·  36 秒",
+          x+39, y+16, 13, dim, "left", 500, 2*w-125);
+      oval(w-30, y, 11, 11, selected ? color : null, selected ? color : dim, 1.5);
+      if (selected) poly([[w-36,y],[w-31,y+5],[w-24,y-5],[w-31,y+1]], ink);
+      if (playing) rect(-w+20,y+44,(2*w-40)*t/36000,3,1.5,color);
+      return { x: cx-w*k, y: top+(y-50)*k, width: w*2*k, height: 100*k };
+    });
+    const bx = (button.cx-cx)/k, by = (button.cy-top)/k, bw = button.width/k;
+    rect(bx-bw/2, by-34, bw, 68, 34, gradient(by-34,68,"#a9f5d6","#70d5ac"));
+    txt("开始挑战  ›", bx, by, 23, "#103931");
+    txt(s.blocked ? "试听未能播放，请再试一次" : "音符触线时按住  ·  消失后放松",0,688,14,dim);
+    c.restore();
+    return areas;
+  }
   const margin = band(0, 58);
   const score = demo ? 0 : r.score;
   const scoreX = margin - (demo || end ? 0 : ps + 4);
   txt("不如提肛", -margin, 16, 23, white, "left", 900, margin + scoreX - 88);
   txt(
-    end ? "36 秒节奏挑战" : "120 BPM  /  36 秒",
+    demo ? "2 首音乐  /  36 秒" : track.name + "  /  36 秒",
     -margin,
     41,
     12,
@@ -400,7 +438,7 @@ export function draw(c, app, s) {
           W((y + b) / 2) * 1.1,
         );
     }
-    const length = 280 * cycle.noteMs / 3000;
+    const length = Math.max(60, 280 * cycle.noteMs / Math.max(...track.holds, 2800));
     if (up) note(564 - length * (1 - f), 564, "#e7ab80", "按住");
     else if (cycle.approach !== null) {
       const bottom = 270 + 294 * cycle.approach;
@@ -568,8 +606,8 @@ export function draw(c, app, s) {
     [
       ["PERFECT", r.counts[0]],
       ["最大连击", r.best],
-      ["操作准确率", (score / (GROUPS * 10)).toFixed(1) + "%"],
-      ["完成组数", r.groups + " / " + GROUPS],
+      ["操作准确率", (score / (groups * 10)).toFixed(1) + "%"],
+      ["完成组数", r.groups + " / " + groups],
     ].forEach(([label, v], j) => {
       const x = (j % 2 ? 1 : -1) * (w / 2 + 3),
         y = 362 + Math.floor(j / 2) * 86;
@@ -591,7 +629,7 @@ export function draw(c, app, s) {
     );
     rect(-w + 14, 536, 2 * w - 28, 1, 0, "#36534b");
     txt("个人最佳  " + s.record, -w + 14, 560, 14, gold, "left");
-    txt("36 秒  ·  9 组", w - 14, 560, 13, dim, "right");
+    txt("36 秒  ·  " + groups + " 组", w - 14, 560, 13, dim, "right");
   }
   const playing = !demo && !end && !paused;
   const pushed = s.pressed || (playing && held);
@@ -611,9 +649,9 @@ export function draw(c, app, s) {
   const base = warm ? "#8a4226" : "#2b594f";
   const surface = ["#5da38d", "#468673", "#306b58"];
   const label = demo
-    ? "点击开始挑战"
+    ? "选择音乐"
     : end
-      ? "再来一局"
+      ? "选曲再来"
       : paused
         ? held
           ? "按住继续"
