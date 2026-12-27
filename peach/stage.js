@@ -1,0 +1,720 @@
+import { challenge, grade, cycleAt, GROUPS, LEAD } from "./rhythm.js";
+const apricot = "#f2a682",
+  cyan = "#8ce8c7",
+  gold = "#f0c86e",
+  white = "#eff7f3",
+  dim = "#a6beb6",
+  ink = "#3e1e0d",
+  PI = Math.PI;
+export const inside = (p, b) =>
+  b &&
+  p.x >= b.x &&
+  p.x <= b.x + b.width &&
+  p.y >= b.y &&
+  p.y <= b.y + b.height;
+export function draw(c, app, s) {
+  const { t, demo, r, mode } = s,
+    end = mode === "end",
+    paused = mode === "pause";
+  const cycle = cycleAt(t, demo),
+    { up, progress, tension } = cycle,
+    f = progress,
+    col = up ? apricot : cyan;
+  const held = demo ? up : r.held;
+  const feedback = demo ? null : r.feedback,
+    age = feedback ? (t - feedback.at) / 1000 : 2,
+    burst = age < 0.4,
+    perfect = burst && feedback.index === 0;
+  const safe = app.safe,
+    k = Math.min(
+      (safe.bottom - safe.top) / 720,
+      (safe.right - safe.left) / 390,
+    ),
+    cx = (safe.left + safe.right) / 2,
+    top = (safe.top + safe.bottom - 720 * k) / 2;
+  const band = (a, b) =>
+    Math.min(177, app.centeredBand(top + a * k, top + b * k).width / k / 2 - 6);
+  const place = (y, w, h) =>
+    app.placeCenteredHitbox({
+      width: w * k,
+      height: h * k,
+      preferredY: top + y * k,
+      hardMinWidth: 88,
+    });
+  const button = place(628, 338, 72);
+  const pauseW = band(0, 58),
+    ps = Math.max(48, 88 / k);
+  const pause = {
+    x: cx + (pauseW - ps) * k,
+    y: top,
+    width: ps * k,
+    height: ps * k,
+  };
+  const areas = { button, pause };
+  function gradient(y, h, ...colors) {
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    colors.forEach((v, n) => g.addColorStop(n / (colors.length - 1), v));
+    return g;
+  }
+  function path(fill, stroke, w = 1) {
+    if (fill) {
+      if (typeof fill !== "string") c.fillStyle = white;
+      c.fillStyle = fill;
+      c.fill();
+    }
+    if (stroke) {
+      c.lineWidth = w;
+      c.strokeStyle = stroke;
+      c.stroke();
+    }
+  }
+  function oval(x, y, a, b, color, stroke, w) {
+    c.beginPath();
+    c.ellipse(x, y, a, b, 0, 0, PI * 2);
+    path(color, stroke, w);
+  }
+  function glow(x, y, a, color) {
+    const g = c.createRadialGradient(x, y, 0, x, y, a);
+    g.addColorStop(0, color);
+    g.addColorStop(1, color.slice(0, 7) + "00");
+    oval(x, y, a, a, g);
+  }
+  function rect(x, y, w, h, r, bg, line) {
+    c.beginPath();
+    c.roundRect(x, y, w, h, r);
+    path(bg, line);
+  }
+  function poly(points, color, stroke, w) {
+    c.beginPath();
+    points.forEach(([x, y], n) => (n ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+    path(color, stroke, w);
+  }
+  function txt(
+    v,
+    x,
+    y,
+    size,
+    color = white,
+    align = "center",
+    weight = 800,
+    max = 380,
+  ) {
+    c.fillStyle = color;
+    c.textAlign = align;
+    c.textBaseline = "middle";
+    const font = (z) => weight + " " + z + "px Arial, " + app.font;
+    c.font = font(size);
+    const width = c.measureText(String(v)).width;
+    if (width > max) c.font = font((size * max) / width);
+    c.fillText(String(v), x, y);
+  }
+  function star(x, y, a, color) {
+    poly(
+      [
+        [x, y - a],
+        [x + a * 0.22, y - a * 0.23],
+        [x + a * 0.8, y],
+        [x + a * 0.22, y + a * 0.23],
+        [x, y + a],
+        [x - a * 0.22, y + a * 0.23],
+        [x - a * 0.8, y],
+        [x - a * 0.22, y - a * 0.23],
+      ],
+      color,
+    );
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = gradient(0, c.canvas.height, "#0e1919", "#152523", "#192f2b");
+  c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  app.applyDesignTransform(c);
+  c.save();
+  c.translate(cx, top);
+  c.scale(k, k);
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  glow(150, 25, 205, "#e8916b23");
+  glow(0, 380, 264, (perfect ? gold : col) + (up ? "2c" : "1d"));
+  if (perfect) glow(0, 520, 225, "#f0c86e5c");
+  function peach(x, y, z, expression) {
+    c.save();
+    c.translate(x, y);
+    c.scale(
+      z * (end ? 1 : 1.07 - 0.16 * tension),
+      z * (end ? 1 : 0.92 + 0.16 * tension),
+    );
+
+    for (const d of [-1, 1]) {
+      oval(d * 29, 49, 15, 10, "#e46b94", "#6b1d42", 2.5);
+      oval(d * 59, 18 - 23 * tension, 12, 14, "#f49ab5", "#6b1d42", 2.5);
+    }
+    const g = c.createRadialGradient(-20, -30, 1, 0, 0, 76);
+    ["#ffe3ee", "#ffb2cb", "#f080a6", "#c42b68"].forEach((v, j) =>
+      g.addColorStop([0, 0.42, 0.81, 1][j], v),
+    );
+    c.beginPath();
+    c.moveTo(0, -46);
+    c.bezierCurveTo(-62, -75, -100, 49, -23, 54);
+    c.quadraticCurveTo(0, 51, 20, 54);
+    c.bezierCurveTo(99, 57, 64, -77, 0, -46);
+    path(g, "#6b1d42", 3);
+    c.beginPath();
+    c.moveTo(-9, -49);
+    c.quadraticCurveTo(9, -44, 5, -23);
+    path(null, "#b32b5e", 2.5);
+    c.save();
+    c.rotate(-0.56);
+    oval(8, -39, 11, 5, "#fff7eecc");
+    c.restore();
+    for (const d of [-1, 1]) {
+      c.save();
+      c.scale(d, 1);
+      oval(40, 20, 12, 7, "#d95287");
+      for (let j = 0; j < 3; j++) {
+        c.beginPath();
+        c.moveTo(35 + j * 5, 18);
+        c.lineTo(33 + j * 5, 22);
+        path(null, "#ffbed4", 1.5);
+      }
+      c.beginPath();
+      // Ease the closed eyelid into the two strokes of the effort expression.
+      c.moveTo(36, 4 - 9 * expression);
+      c.quadraticCurveTo(
+        26,
+        18 * (1 - expression),
+        15 + expression,
+        4 + expression,
+      );
+      c.lineTo(15 + 19 * expression, 4 + 7 * expression);
+      path(null, "#3a1228", 5);
+      c.restore();
+    }
+    const width = 6 + 4 * expression,
+      lip = 18 - 9 * expression;
+    c.beginPath();
+    c.moveTo(-width, 18);
+    c.quadraticCurveTo(-width / 2, lip, 0, 18);
+    c.quadraticCurveTo(width / 2, lip, width, 18);
+    path(null, "#4a1530", 3);
+    c.beginPath();
+    c.moveTo(0, -47);
+    c.quadraticCurveTo(10, -80, 47, -67);
+    c.quadraticCurveTo(30, -39, 0, -47);
+    path(gradient(-70, 23, "#b8f3d9", "#5cb89c"), "#294f47", 2.6);
+    c.beginPath();
+    c.moveTo(1, -47);
+    c.lineTo(28, -60);
+    path(null, "#366659", 2);
+    if (end) {
+      poly(
+        [
+          [-35, -48],
+          [-42, -78],
+          [-18, -66],
+          [0, -91],
+          [13, -66],
+          [35, -76],
+          [28, -46],
+        ],
+        gradient(-87, 41, "#fff6b0", "#d9a645"),
+        "#9c5629",
+        2,
+      );
+      oval(-3, -59, 5, 6, "#ff6288");
+    }
+    c.restore();
+  }
+  const margin = band(0, 58);
+  const score = demo ? 0 : r.score;
+  const scoreX = margin - (demo || end ? 0 : ps + 4);
+  txt("不如提肛", -margin, 16, 23, white, "left", 900, margin + scoreX - 88);
+  txt(
+    end ? "36 秒节奏挑战" : "120 BPM  /  36 秒",
+    -margin,
+    41,
+    12,
+    dim,
+    "left",
+    600,
+    margin + scoreX - 85,
+  );
+  txt("S C O R E", scoreX, 10, 10, dim, "right");
+  txt(
+    String(score)
+      .padStart(6, "0")
+      .replace(/(...)$/, ",$1"),
+    scoreX,
+    35,
+    22,
+    white,
+    "right",
+  );
+  if (!demo && !end) {
+    const x = margin - ps / 2;
+    oval(x, ps / 2, 18, 18, "#ffffff14", "#ffffff42");
+    if (paused)
+      poly(
+        [
+          [x - 5, ps / 2 - 7],
+          [x + 7, ps / 2],
+          [x - 5, ps / 2 + 7],
+        ],
+        white,
+      );
+    else for (let j of [-5, 2]) rect(x + j, ps / 2 - 7, 3, 14, 1.5, white);
+  }
+  rect(-margin, 58, 2 * margin, 3, 1.5, "#ffffff25");
+  rect(-margin, 58, (2 * margin * (cycle.elapsed / 1000)) / 36, 3, 1.5, col);
+  const a = band(65, 255);
+  if (!end) {
+    const scale = Math.min(1, a / 163);
+    c.save();
+    c.translate(0, 158);
+    c.scale(scale, scale);
+    glow(0, 0, 127, (perfect ? gold : col) + "36");
+    for (let j of [79, 84, 91])
+      oval(0, 0, j, j, null, col + "35", j === 84 ? 2 : 1);
+    c.beginPath();
+    c.arc(0, 0, 84, -PI / 2, 2 * PI * progress - PI / 2);
+    path(null, perfect ? gold : col, 5);
+    oval(
+      Math.sin(2 * PI * progress) * 84,
+      -Math.cos(2 * PI * progress) * 84,
+      4,
+      4,
+      white,
+    );
+    for (let j of [-1, 1]) {
+      star(j * 74, -48 * j, 7 + tension * 4, col);
+      star(j * 86, -33 * j, 3, white);
+    }
+    // One continuous breath per group. Beat and score effects stay on the track.
+    const ease = (1 - Math.cos(PI * Math.min(1, cycle.position / 420))) / 2;
+    const expression = t < LEAD ? 0 : up ? ease : 1 - ease;
+    peach(0, 5 - 9 * tension, 1, expression);
+    txt(up ? "呼气" : "吸气", -129, -8, 25, col);
+    txt("呼 吸", -129, 19, 12, dim);
+    txt(up ? "上提" : "放松", 129, -8, 25, col);
+    txt(demo ? "演示" : "连击 " + r.combo, 129, 19, 13, dim);
+    c.restore();
+    const m = band(270, 365);
+    const cardWidth = Math.min(94, m - 77);
+    if (cardWidth > 62)
+      for (const side of [-1, 1]) {
+        const left = side < 0 ? -m - 6 : m + 6 - cardWidth;
+        rect(left, 284, cardWidth, 78, 16, "#1b2d29ec", "#b8d4cb2b");
+      }
+    txt("已用时", -m, 298, 12, dim, "left");
+    txt(
+      (cycle.position / 1000).toFixed(2) + "s",
+      -m,
+      324,
+      22,
+      white,
+      "left",
+      800,
+      m - 58,
+    );
+    txt("每段 2.00s", -m, 348, 11, col, "left", 600, m - 55);
+    txt(up ? "收紧进度" : "放松进度", m, 298, 12, dim, "right");
+    txt(
+      Math.floor(progress * 100) + "%",
+      m,
+      324,
+      23,
+      col,
+      "right",
+      800,
+      m - 58,
+    );
+    rect(m - 48, 346, 48, 4, 2, "#ffffff30");
+    rect(m - 48, 346, 48 * progress, 4, 2, col);
+    const W = (y) => 36 + (y - 258) * 0.265;
+    const quad = (y, b, d, bg, stroke, l) =>
+      poly(
+        [
+          [-W(y) * d, y],
+          [W(y) * d, y],
+          [W(b) * d, b],
+          [-W(b) * d, b],
+        ],
+        bg,
+        stroke,
+        l,
+      );
+    quad(
+      258,
+      564,
+      1.12,
+      gradient(258, 306, "#1c332e", "#152723", "#132722"),
+      col + "44",
+      2,
+    );
+    quad(258, 564, 1, "#0c1917c0", col + "78", 1.5);
+    for (let j = 0; j < 6; j++) {
+      let y = 260 + (((j + f) * 52) % 300);
+      quad(y, y + 1, 1, "#ffffff24");
+    }
+    function note(y, b, color, label) {
+      if (b <= 258 || b - y < 0.1) return;
+      y = Math.max(258, y);
+      const h = b - y;
+      const light = "#fff2e3";
+      quad(y, b, 0.65, gradient(y, h, "#fce3cc", color, "#bd7950"), light, 1);
+      quad(y, b, 0.56, "#ffffff25");
+      quad(y, Math.min(b, y + 5), 0.57, light);
+      quad(Math.max(y, b - 5), b, 0.65, light);
+      if (h > 34)
+        txt(
+          label,
+          0,
+          (y + b) / 2,
+          16,
+          ink,
+          "center",
+          900,
+          W((y + b) / 2) * 1.1,
+        );
+    }
+    if (up) note(284 + 280 * f, 564, "#e7ab80", "按住");
+    else if (cycle.approach !== null) {
+      const bottom = 270 + 294 * cycle.approach;
+      note(bottom - 280, bottom, "#e7ab80", "按住");
+    }
+    // Light the whole contact bar while the apricot note is being consumed.
+    if (up) {
+      const hit = Math.max(0, 1 - f / 0.29) ** 2;
+      const power = 0.72 + hit * 0.28 + 0.06 * Math.sin(f * PI * 4);
+      c.save();
+      c.translate(0, 564);
+      c.globalAlpha = power;
+      const height = 42 + hit * 34;
+      const wash = gradient(
+        -height,
+        height + 27,
+        "#e8916b00",
+        "#e8916b1c",
+        "#f2a68299",
+        "#f7ccb3ef",
+        "#e8916b00",
+      );
+      rect(-137, -height, 274, height + 27, 16, wash);
+      for (const d of [-1, 1]) {
+        glow(d * 121, 0, 42 + 18 * hit, "#e8916bd9");
+        star(d * 121, 0, 13 + 12 * hit, white);
+      }
+      for (let j = 0; j < 23; j++) {
+        const x = (j - 11) * 11;
+        const q = (f * 1.9 + j * 0.618) % 1;
+        const h = (15 + q * 38) * (1 + hit);
+        c.globalAlpha = (1 - q) * 0.85;
+        poly(
+          [
+            [x - 2, 0],
+            [x * 1.06, -h],
+            [x + 2, 0],
+          ],
+          "#f7ccb3",
+        );
+        oval(x * 1.06, -h, 1.6, 2.5, "#fff2e3");
+      }
+      c.globalAlpha = 1;
+      for (const [radius, color] of [
+        [16, "#e8916b34"],
+        [12, "#f2a68292"],
+        [9, "#f2a682"],
+        [6, "#fce3cc"],
+        [4, "#ffffff"],
+      ]) {
+        const h = radius * (1 + 0.45 * hit);
+        rect(-125 - h, -h, 250 + 2 * h, h * 2, h, color);
+      }
+      c.restore();
+    } else {
+      glow(0, 563, 133, cyan + "38");
+      rect(-129, 559, 258, 11, 6, cyan);
+      rect(-125, 561, 250, 4, 2, white);
+    }
+    // Contact is the beginning of the hold, independent of the later score.
+    if (up && f < 0.29) {
+      const u = f / 0.29;
+      const flash = Math.max(0, 1 - f / 0.19);
+      const travel = 1 - (1 - u) ** 3;
+      c.save();
+      c.translate(0, 563);
+      for (const side of [-1, 1]) {
+        c.save();
+        c.scale(side, 1);
+        if (flash > 0) {
+          c.globalAlpha = Math.sqrt(flash);
+          // Two beams run from the track edges into the contact point.
+          const x = 116 * flash,
+            y = -200 * flash;
+          for (const [radius, color] of [
+            [10, "#f2a68244"],
+            [4, "#f7ccb3"],
+            [1.7, "#fffef3"],
+          ]) {
+            poly(
+              [
+                [0, -radius],
+                [x, y - radius * 0.35],
+                [x, y + radius * 0.35],
+                [0, radius],
+              ],
+              color,
+            );
+          }
+        }
+        for (let j = 0; j < 12; j++) {
+          const q = Math.min(1, u * (1 + (j % 4) * 0.13));
+          c.globalAlpha = 1 - q * q;
+          const angle = 0.06 + ((7 * j) % 12) * 0.079;
+          const dist = (69 + ((j * 47) % 90)) * travel;
+          const x = dist * Math.cos(angle),
+            y = -dist * Math.sin(angle) + q * q * 18;
+          const len = (1 - q) * (14 + (j % 5) * 4);
+          c.beginPath();
+          c.moveTo(x, y);
+          c.lineTo(x - len * Math.cos(angle), y + len * Math.sin(angle));
+          path(null, j % 3 === 0 ? white : gold, 1.5 + (j % 3));
+          if (j % 3 === 0) star(x, y, 5 * (1 - q), white);
+        }
+        c.restore();
+      }
+      c.globalAlpha = 1 - u;
+      oval(0, 0, 16 + 121 * travel, 3 + 17 * travel, null, "#fce3cc", 2);
+      glow(0, 0, 46 + 35 * flash, "#e8916bdb");
+      poly(
+        [
+          [-144, 0],
+          [0, -7],
+          [144, 0],
+          [0, 7],
+        ],
+        "#fff2e3",
+      );
+      star(0, 0, 16 + 34 * flash, white);
+      oval(0, 0, 22, 5, white);
+      c.restore();
+    }
+    if (burst) {
+      const color = feedback.value ? gold : "#ff8aa5";
+      c.save();
+      c.globalAlpha = Math.min(1, (0.4 - age) * 8);
+      for (let n = 0; n < 20; n++)
+        star(
+          Math.sin(n * 32) * age * 430,
+          558 - (90 + n * 15) * age,
+          3 + (n % 4),
+          color,
+        );
+      oval(0, 562, 86 + age * 200, 5 + age * 60, null, color, 2);
+      rect(-95, 453 - age * 64, 190, 69, 23, "#142522eb");
+      txt(feedback.label, 0, 476 - age * 64, 35, color);
+      if (feedback.value) txt("+" + feedback.value, 0, 505 - age * 64, 20);
+      c.restore();
+    }
+  } else {
+    const [rank, title] = grade(r),
+      w = Math.min(a, band(260, 578));
+    rect(-w - 5, 70, 2 * w + 10, 517, 26, "#1a2d2a", "#36534b");
+    const [headline, invite] = challenge(r);
+    const accent = rank === "S" ? gold : rank === "A" ? apricot : cyan;
+    glow(0, 168, 158, accent + "2b");
+    for (const d of [-1, 1]) {
+      star(d * 110, 143, 6, accent);
+      star(d * 123, 176, 3, white);
+      star(d * 94, 188, 3, accent);
+    }
+    peach(-43, 162, 0.87, 0);
+    const badge = (radius) =>
+      Array.from({ length: 6 }, (_, j) => [
+        50 + radius * Math.sin((j * PI) / 3),
+        154 - radius * Math.cos((j * PI) / 3),
+      ]);
+    poly(badge(43), "#142522", accent, 2);
+    poly(badge(38), accent + "16", accent + "9a", 1);
+    txt(rank, 50, 154, 45, accent);
+    rect(-62, 212, 124, 26, 13, accent + "12", accent + "50");
+    txt(title, 0, 225, 14, accent);
+    txt(headline, 0, 265, 25, white, "center", 900, w * 2 - 20);
+    txt(invite, 0, 298, 15, accent, "center", 600, w * 2 - 18);
+    [
+      ["PERFECT", r.counts[0]],
+      ["最大连击", r.best],
+      ["操作准确率", (score / (GROUPS * 10)).toFixed(1) + "%"],
+      ["完成组数", r.groups + " / " + GROUPS],
+    ].forEach(([label, v], j) => {
+      const x = (j % 2 ? 1 : -1) * (w / 2 + 3),
+        y = 362 + Math.floor(j / 2) * 86;
+      rect(x - w / 2 + 4, y - 39, w - 8, 78, 16, "#102522", "#2b524a");
+      txt(label, x, y - 18, 13, dim);
+      txt(v, x, y + 13, 26, [gold, cyan, cyan, apricot][j]);
+    });
+    txt(
+      "GREAT  " +
+        r.counts[1] +
+        "     GOOD  " +
+        r.counts[2] +
+        "     MISS  " +
+        r.counts[3],
+      0,
+      516,
+      13,
+      dim,
+    );
+    rect(-w + 14, 536, 2 * w - 28, 1, 0, "#36534b");
+    txt("个人最佳  " + s.record, -w + 14, 560, 14, gold, "left");
+    txt("36 秒  ·  9 组", w - 14, 560, 13, dim, "right");
+  }
+  const playing = !demo && !end && !paused;
+  const pushed = s.pressed || (playing && held);
+  const since = demo
+    ? (s.pressAge ?? 1000)
+    : playing
+      ? t - (r.pressAt ?? -1000)
+      : 1000;
+  const wave = Math.min(1, Math.max(0, since / 470));
+  const impact = (1 - wave) ** 2;
+  const active = pushed || wave < 1;
+  const bx = (button.cx - cx) / k,
+    by = (button.cy - top) / k + (pushed ? 5 : 0);
+  const bw = (button.width / k) * (pushed ? 0.975 - 0.03 * impact : 1);
+  const warm = up && !end && !paused;
+  const base = perfect ? "#8d6b33" : warm ? "#8a4226" : "#2b594f";
+  const surface = perfect
+    ? ["#ffe9a8", "#f0c86e", "#c9a34f"]
+    : warm
+      ? ["#cb8964", "#bd7753", "#a85d3a"]
+      : ["#5da38d", "#4f907b", "#3d7a63"];
+  const label = demo
+    ? "点击开始挑战"
+    : end
+      ? "再来一局"
+      : paused
+        ? held
+          ? "按住继续"
+          : "点击继续"
+        : t < LEAD
+          ? "准备按住"
+          : up
+            ? held
+              ? "上提稳住"
+              : "按住收紧"
+            : held
+              ? "松开手指"
+              : "彻底放松";
+  // Finger feedback is independent of the automatic note landing.
+  const light = warm || perfect ? "#ffcc90" : "#8effd7";
+  if (active) {
+    c.save();
+    const power = pushed ? 0.72 + 0.18 * Math.cos(since * 0.008) : 1 - wave;
+    for (const spread of [15, 10, 6, 3]) {
+      c.globalAlpha = power * (spread === 3 ? 0.56 : 0.12);
+      rect(
+        bx - bw / 2 - spread,
+        by - 34 - spread,
+        bw + 2 * spread,
+        68 + 2 * spread,
+        34 + spread,
+        light,
+      );
+    }
+    if (wave < 1) {
+      const reach = 4 + 20 * (1 - impact);
+      c.globalAlpha = 1 - wave;
+      rect(
+        bx - bw / 2 - reach,
+        by - 34 - reach * 0.65,
+        bw + 2 * reach,
+        68 + reach * 1.3,
+        34 + reach * 0.65,
+        null,
+        white,
+      );
+      for (const side of [-1, 1])
+        for (let j = 0; j < 6; j++) {
+          const x = bx + side * bw * (0.09 + j * 0.067 + 0.055 * wave);
+          star(
+            x,
+            by - 30 - (18 + ((j * 17) % 32)) * (1 - impact),
+            3 + (j % 3) * 2,
+            j % 2 ? light : white,
+          );
+        }
+    }
+    c.restore();
+  }
+  rect(bx - bw / 2, by - 30, bw, pushed ? 65 : 69, 35, base);
+  rect(
+    bx - bw / 2,
+    by - 34,
+    bw,
+    68,
+    34,
+    gradient(by - 34, 68, ...surface),
+    perfect ? "#ffe9a8" : warm ? "#f7ccb3" : "#a3d7c6",
+  );
+  if (active) {
+    c.save();
+    c.globalAlpha = pushed ? 1 : 1 - wave;
+    rect(bx - bw / 2 + 1, by - 33, bw - 2, 66, 33, null, white);
+    rect(bx - bw / 2 + 4, by - 30, bw - 8, 60, 30, null, light);
+    if (wave < 1) {
+      c.globalAlpha = impact * 0.32;
+      rect(bx - bw / 2, by - 34, bw, 68, 34, white);
+    }
+    if (pushed) {
+      for (const side of [-1, 1]) {
+        const x = bx + side * (bw / 2 - 19 - 3 * Math.sin(since * 0.009));
+        poly(
+          [
+            [x, by - 6],
+            [x - side * 6, by],
+            [x, by + 6],
+          ],
+          white,
+        );
+      }
+    }
+    c.restore();
+  }
+  rect(bx - bw * 0.29, by - 29, bw * 0.58, 5, 2.5, "#ffffff38");
+  if (playing) {
+    const w = bw - 70;
+    rect(bx - w / 2, by + 15, w, 5, 2.5, "#050a0a55");
+    if (progress > 0)
+      rect(bx - w / 2, by + 15, w * progress, 5, 2.5, perfect ? ink : white);
+
+    oval(bx - w / 2 + progress * w, by + 17.5, 4.5, 4.5, white, base, 1);
+  }
+  txt(
+    label + (playing ? "  " + cycle.remaining.toFixed(2) + " 秒" : "  ›"),
+    bx,
+    by - (playing ? 6 : 0),
+    24,
+    perfect ? ink : "#ffffff",
+    "center",
+    900,
+    pushed ? bw - 62 : bw - 28,
+  );
+  const limit = band(670, 720) * 2;
+  txt(
+    end
+      ? "截图留纪念  ·  成绩仅反映手指节奏"
+      : demo
+        ? "音符触线时按住  ·  消失后放松"
+        : "呼气上提  ·  吸气放松  ·  别憋气",
+    0,
+    682,
+    13,
+    white,
+    "center",
+    600,
+    limit,
+  );
+  txt("仅趣味跟练，不构成医疗建议", 0, 706, 11, dim, "center", 500, limit);
+  c.restore();
+  return areas;
+}

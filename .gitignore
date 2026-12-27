@@ -1,0 +1,9 @@
+.DS_Store
+*.log
+*.zip
+*.dat
+*.wav
+/*.mp3
+/挑战卡示例/
+/挑战卡预览.png
+__pycache__/

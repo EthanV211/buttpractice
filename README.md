@@ -1,1 +1,17 @@
 # buttpractice
+
+《不如提肛》是一款用 Canvas 2D 制作的抖音小站节奏游戏。暖杏色音符触线时按住 2 秒，松开放松 2 秒。每局 36 秒，共 9 组，结束后生成可截图的挑战卡。
+
+## 本地试玩
+
+安装 Node.js 24 和[抖音小站 CLI](https://creator.douyin.com/doubridge/interact_bridge_cli/install.md) 后，在仓库根目录运行以下命令。
+
+```sh
+node tests.mjs
+douyin-interact-bridge-cli check peach --json
+douyin-interact-bridge-cli preview peach --no-open --port 0
+```
+
+在浏览器打开终端输出的模拟器链接，试玩期间保持进程运行。详细操作和评分规则见[试玩说明](试玩说明.md)。
+
+小站工程和运行素材都在 [peach](peach/) 目录中。可选脚本 `mix.py` 使用 NumPy 和 FFmpeg 生成按压音效。仓库提供已编码的背景音乐，缺少本地母带时脚本会保留该音乐。

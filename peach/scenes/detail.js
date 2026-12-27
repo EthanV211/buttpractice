@@ -1,0 +1,206 @@
+import { draw, inside } from "../stage.js";
+import { round, edge, advance, PERIOD, DURATION, LEAD } from "../rhythm.js";
+export function createScene() {
+  let app,
+    r,
+    t,
+    start,
+    mode,
+    finger,
+    areas,
+    music,
+    cue,
+    miss,
+    cueAt = null,
+    fadeAt = null,
+    songStarted = false,
+    record = 0,
+    blocked = false;
+  function play(a) {
+    try {
+      a.play()?.catch?.(() => {
+        if (a === music) blocked = true;
+      });
+    } catch {
+      if (a === music) blocked = true;
+    }
+  }
+  function syncAudio() {
+    if (t >= LEAD && !songStarted) {
+      songStarted = true;
+      try {
+        music.currentTime = (t - LEAD) / 1000;
+      } catch {}
+      play(music);
+    }
+    if (cueAt === null) return;
+    if (fadeAt !== null) {
+      const fraction = Math.max(0, 1 - (t - fadeAt) / 160);
+      cue.volume = fadeLevel * fraction * fraction;
+      if (fraction === 0) {
+        cue.pause();
+        cueAt = null;
+        fadeAt = null;
+      }
+      return;
+    }
+    const pos = t - cueAt;
+    if (pos >= PERIOD) {
+      cue.pause();
+      cueAt = null;
+      return;
+    }
+    if (pos >= 0 && (t - rampAt < 150 || !cueStarted || !atFullVolume)) {
+      const ramp = Math.min(1, Math.max(0, (t - rampAt) / 140));
+      cue.volume = cueLevel * ramp;
+      atFullVolume = ramp === 1;
+    }
+    if (pos >= 0 && !cueStarted) {
+      cueStarted = true;
+      try {
+        cue.currentTime = pos / 1000;
+      } catch {}
+      play(cue);
+    }
+  }
+  const cueLevel = 0.32;
+  let cueStarted = false,
+    fadeLevel = 0,
+    rampAt = 0,
+    atFullVolume = false;
+  function begin() {
+    r = round();
+    fadeAt = null;
+    t = 0;
+    mode = "run";
+    finger = null;
+    blocked = false;
+    try {
+      music.currentTime = 0;
+    } catch {}
+    cueAt = null;
+    songStarted = false;
+    cueStarted = false;
+    cue.pause();
+    miss.pause();
+    start = performance.now();
+  }
+  function pause() {
+    if (mode !== "run") return;
+    mode = "pause";
+    music.pause();
+    cue.pause();
+    miss.pause();
+    songStarted = false;
+    cueStarted = false;
+    finger = null;
+  }
+  function tick() {
+    if (mode !== "run") return;
+    t = performance.now() - start;
+    syncAudio();
+    const prev = r.next;
+    advance(r, t);
+    if (prev !== r.next && !r.feedback.value) {
+      cue.pause();
+      cueAt = null;
+      try {
+        miss.currentTime = 0;
+      } catch {}
+      play(miss);
+    }
+    if (t >= LEAD + DURATION) {
+      mode = "end";
+      music.pause();
+      record = Math.max(record, r.score);
+      try {
+        localStorage.setItem("peach.holds4.best", String(record));
+      } catch {}
+    }
+  }
+  return {
+    mount(a) {
+      app = a;
+      try {
+        record = Number(localStorage.getItem("peach.holds4.best")) || 0;
+      } catch {}
+      music = new Audio("detail/assets/breeze.mp3");
+      music.volume = 0.68;
+      cue = new Audio("detail/assets/cycle.mp3");
+      cue.volume = cueLevel;
+      miss = new Audio("detail/assets/220.mp3");
+      miss.volume = 0.22;
+      begin();
+    },
+    unmount() {
+      pause();
+      cue.pause();
+      miss.pause();
+    },
+    cancelPress: pause,
+    update() {
+      tick();
+      return mode === "run";
+    },
+    render(c) {
+      areas = draw(c, app, { t, r, mode, record });
+    },
+    onPointer(type, p, e) {
+      if (type !== "pointermove") app.invalidate();
+      tick();
+      const down = type === "pointerdown";
+      if (down) {
+        if (finger != null || !app.isPointInteractive(p)) return;
+        if (mode !== "run") {
+          if (
+            !inside(p, areas.button) &&
+            !(mode === "pause" && !r.held && inside(p, areas.pause))
+          )
+            return;
+          if (mode === "end") {
+            begin();
+            return;
+          }
+          mode = "run";
+          start = performance.now() - t;
+          syncAudio();
+          if (r.held) finger = e.pointerId;
+          return;
+        }
+        if (inside(p, areas.pause)) {
+          pause();
+          return;
+        }
+        if (blocked && t >= LEAD) {
+          blocked = false;
+          try {
+            music.currentTime = Math.max(0, t - LEAD) / 1000;
+          } catch {}
+          play(music);
+        }
+        finger = e.pointerId;
+      } else {
+        if (e.pointerId !== finger || type === "pointermove") return;
+        finger = null;
+        if (type === "pointercancel") {
+          pause();
+          return;
+        }
+      }
+      if (down) r.pressAt = t;
+      if (edge(r, t, down)) {
+        cue.pause();
+        cueAt = r.next;
+        fadeAt = null;
+        rampAt = Math.max(t, cueAt);
+        atFullVolume = false;
+        cueStarted = false;
+        syncAudio();
+        app.vibrate();
+      } else if (!down && r.pending === 3 && cueAt !== null) {
+        fadeAt = t;
+        fadeLevel = cue.volume;
+      }
+    },
+  };
+}
