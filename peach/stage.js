@@ -17,7 +17,7 @@ export function draw(c, app, s) {
   const { t, demo, r, mode } = s,
     end = mode === "end",
     paused = mode === "pause";
-  const track = r?.track ?? orbit, groups = track.holds.length;
+  const track = r?.track ?? s.track ?? orbit, groups = track.holds.length;
   const cycle = cycleAt(t, demo, track),
     { up, progress, tension } = cycle,
     f = progress,
@@ -285,9 +285,21 @@ export function draw(c, app, s) {
   const margin = band(0, 58);
   const score = demo ? 0 : r.score;
   const scoreX = margin - (demo || end ? 0 : ps + 4);
+  const menuX = -margin, menuW = Math.min(160, margin * 1.06);
+  if (demo) {
+    areas.music = {x: cx+menuX*k, y: top, width: menuW*k, height: 55*k};
+    rect(menuX, 2, menuW, 49, 15, "#20453e", s.open ? cyan : "#488272");
+    for (const [i,h] of [10,22,15,8].entries())
+      rect(menuX+13+i*5, 26-h/2, 3, h, 1.5, cyan);
+    txt(track.name, menuX+39, 27, 18, white, "left", 800, menuW-69);
+    const x = menuX+menuW-17, dy = s.open ? -4 : 4;
+    poly([[x-6,26-dy/2],[x+6,26-dy/2],[x,26+dy]], cyan);
+    txt("不如提肛", margin, 16, 22, white, "right", 900, 2*margin-menuW-8);
+    txt(track.bpm + " BPM  /  36 秒", margin, 41, 12, dim, "right", 600, 2*margin-menuW-8);
+  } else {
   txt("不如提肛", -margin, 16, 23, white, "left", 900, margin + scoreX - 88);
   txt(
-    demo ? "2 首音乐  /  36 秒" : track.name + "  /  36 秒",
+    track.name + "  /  36 秒",
     -margin,
     41,
     12,
@@ -307,6 +319,7 @@ export function draw(c, app, s) {
     white,
     "right",
   );
+  }
   if (!demo && !end) {
     const x = margin - ps / 2;
     oval(x, ps / 2, 18, 18, "#ffffff14", "#ffffff42");
@@ -649,7 +662,7 @@ export function draw(c, app, s) {
   const base = warm ? "#8a4226" : "#2b594f";
   const surface = ["#5da38d", "#468673", "#306b58"];
   const label = demo
-    ? "选择音乐"
+    ? "开始挑战"
     : end
       ? "选曲再来"
       : paused
@@ -806,6 +819,24 @@ export function draw(c, app, s) {
     limit,
   );
   txt("仅趣味跟练，不构成医疗建议", 0, 706, 11, dim, "center", 500, limit);
+  if (demo && s.open) {
+    const x = Math.max(menuX, -band(56, 217));
+    const width = Math.min(268, band(56, 217)*2);
+    const box = (left, y, w, h) => ({x:cx+left*k,y:top+y*k,width:w*k,height:h*k});
+    rect(x, 57, width, 158, 18, "#122c28", "#508878");
+    txt("选择音乐", x+16, 78, 14, dim, "left");
+    areas.menu = tracks.map((item, i) => {
+      const y = 96 + i*56, active = item === track, playing = s.listening === item;
+      if (active) rect(x+6, y, width-12, 54, 12, "#255046");
+      oval(x+23,y+27,8,8,null,active ? cyan : dim,1.5);
+      if (active) oval(x+23,y+27,4,4,cyan);
+      txt(item.name,x+41,y+18,17,active ? cyan : white,"left",800,width-119);
+      txt(item.bpm+" BPM  ·  "+item.holds.length+" 组",x+41,y+39,12,dim,"left",500,width-119);
+      rect(x+width-71,y+9,58,36,18,playing ? cyan : "#34594f");
+      txt(playing ? "停止" : "试听",x+width-42,y+27,14,playing ? ink : white);
+      return {...box(x,y,width,56),listen:box(x+width-78,y,78,56)};
+    });
+  }
   c.restore();
   return areas;
 }

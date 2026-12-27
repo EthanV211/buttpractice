@@ -164,8 +164,9 @@ const ctx = new Proxy({
   createRadialGradient: gradient,
   fillText: text => labels.push(text),
 }, { get: (obj, key) => obj[key] ?? noop });
-const scene = createScene();
-scene.mount({
+import { createScene as createFeed } from "./peach/scenes/feed.js";
+const app = {
+  store: {},
   safe: { left: 0, right: 390, top: 0, bottom: 720 },
   centeredBand: () => ({ width: 390 }),
   placeCenteredHitbox: ({preferredY, width, height}) => ({
@@ -173,7 +174,35 @@ scene.mount({
   }),
   isPointInteractive: () => true,
   applyDesignTransform: noop, invalidate: noop, vibrate: noop,
-});
+};
+const feed = createFeed();
+feed.mount(app);
+feed.render(ctx);
+function pressFeed(x, y) {
+  feed.onPointer("pointerdown", {x,y}, {pointerId:1});
+  const action = feed.onPointer("pointerup", {x,y}, {pointerId:1});
+  labels.length = 0;
+  feed.render(ctx);
+  return action;
+}
+pressFeed(75, 27);
+assert.ok(labels.includes("选择音乐"));
+pressFeed(244, 123);
+assert.equal([...playing][0].path, "assets/orbit-preview.mp3");
+pressFeed(244, 179);
+assert.equal(playing.size, 1);
+assert.equal([...playing][0].path, "assets/breeze-preview.mp3");
+assert.equal(pressFeed(195,628), undefined);
+assert.equal(playing.size,0);
+assert.ok(!labels.includes("选择音乐"));
+pressFeed(75, 27);
+pressFeed(90, 179);
+assert.equal(app.store.track, classic);
+assert.ok(!labels.includes("选择音乐"));
+assert.equal(pressFeed(195,628), "enter-detail");
+feed.unmount();
+const scene = createScene();
+scene.mount(app);
 function frame(ms = 0) {
   clock += ms;
   scene.update();
@@ -188,7 +217,10 @@ function tap(y) {
 function onlyMusic(id) {
   assert.deepEqual([...playing].map(a => a.path), id ? ["detail/assets/"+id+".mp3"] : []);
 }
-frame();
+frame(1000);
+onlyMusic("breeze");
+frame(36000);
+tap(628);
 assert.ok(labels.includes("星轨脉冲") && labels.includes("原版音乐"));
 tap(365);
 onlyMusic("orbit");

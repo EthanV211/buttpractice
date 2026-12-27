@@ -18,7 +18,7 @@ export function createScene() {
   function select(next) {
     stopPreview();
     cue?.pause();
-    track = next;
+    app.store.track = track = next;
     r = round(track);
     record = 0;
     try {
@@ -191,8 +191,8 @@ export function createScene() {
       tones.left.volume = tones.right.volume = 0.21;
       miss = new Audio("detail/assets/220.mp3");
       miss.volume = 0.22;
-      select(orbit);
-      picker();
+      select(app.store.track ?? orbit);
+      begin();
     },
     unmount() {
       pause();
