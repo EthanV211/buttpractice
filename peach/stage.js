@@ -25,7 +25,7 @@ export function draw(c, app, s) {
   const held = demo ? up : r.held;
   const feedback = demo ? null : r.feedback,
     age = feedback ? (t - feedback.at) / 1000 : 2,
-    burst = age < 0.4,
+    burst = age < (feedback?.index === 0 ? .72 : .4),
     perfect = burst && feedback.index === 0;
   const safe = app.safe,
     k = Math.min(
@@ -213,10 +213,15 @@ export function draw(c, app, s) {
         path(null,ink,3.5);
       }
       c.beginPath();
-      c.moveTo(35,-12);
-      c.lineTo(18,-5);
-      c.lineTo(33,1);
-      path(null,ink,5);
+      if (laugh) {
+        c.moveTo(19,-1);
+        c.bezierCurveTo(21,-12,33,-12,35,-1);
+      } else {
+        c.moveTo(35,-12);
+        c.lineTo(18,-5);
+        c.lineTo(33,1);
+      }
+      path(null,ink,laugh ? 4.4 : 5);
       c.restore();
     }
     if (laugh) {
@@ -455,10 +460,10 @@ export function draw(c, app, s) {
         );
     }
     const length = Math.max(60, 280 * cycle.noteMs / Math.max(...track.holds, 2800));
-    if (up) note(564 - length * (1 - f), 564, "#e7ab80", "按住");
+    if (up) note(564 - length * (1 - f), 564, "#e7ab80", "夹住");
     else if (cycle.approach !== null) {
       const bottom = 270 + 294 * cycle.approach;
-      note(bottom - length, bottom, "#e7ab80", "按住");
+      note(bottom - length, bottom, "#e7ab80", "夹住");
     }
     // Light the whole contact bar while the apricot note is being consumed.
     if (up) {
@@ -577,7 +582,36 @@ export function draw(c, app, s) {
       oval(0, 0, 22, 5, white);
       c.restore();
     }
-    if (burst) {
+    if (perfect) {
+      const u = age / .72;
+      const spread = 1 - (1-u)**3;
+      const width = Math.min(145, band(382, 566) - 8);
+      c.save();
+      c.globalAlpha = Math.min(1, (1-u)*3);
+      glow(0,510,192,"#ffb82b85");
+      for (const delay of [0, .16]) {
+        if (u < delay) continue;
+        const wave = (u-delay)/(1-delay);
+        oval(0,554,42+(width-38)*Math.sqrt(wave),6+31*wave,null,
+          delay ? "#fff7cc" : "#ffce60", 4-3*wave);
+      }
+      for (let n=0; n<36; n++) {
+        const angle = PI*(n+.5)/36;
+        const distance = (.55 + .45*((n*13)%17)/16)*spread;
+        star(Math.cos(angle)*distance*(width+18),
+          554 - Math.sin(angle)*distance*200 + 30*u*u,
+          (4+n%6)*(1-.6*u), n%3 ? gold : white);
+      }
+      c.translate(0,490-52*spread);
+      const pop = .94 + .12*Math.sin(PI*Math.min(1,age/.32));
+      c.scale(pop,pop);
+      rect(-width,-49,width*2,98,26,"#302719f7","#ffda77");
+      txt("PERFECT",0,-10,51,"#96531a","center",900,width*2-24);
+      txt("PERFECT",0,-13,51,"#ffe68d","center",900,width*2-24);
+      txt("+"+feedback.value,0,27,28,white);
+      for (const side of [-1,1]) star(side*width*.91,-42,10,gold);
+      c.restore();
+    } else if (burst) {
       const color = feedback.value ? gold : "#ff8aa5";
       c.save();
       c.globalAlpha = Math.min(1, (0.4 - age) * 8);
@@ -801,7 +835,7 @@ export function draw(c, app, s) {
   }
   rect(bx - bw * 0.29, by - 29, bw * 0.58, 5, 2.5, "#ffffff38");
   const caption =
-    label + (playing ? "  " + cycle.remaining.toFixed(2) + " 秒" : "  ›");
+    label + (playing ? "  " + (Math.ceil(cycle.remaining * 10) / 10).toFixed(1) + " 秒" : "  ›");
   const maxTextWidth = pushed ? bw - 62 : bw - 28;
   if (playing)
     txt(caption, bx, by + 1.5, 24, "#10251f80", "center", 900, maxTextWidth);

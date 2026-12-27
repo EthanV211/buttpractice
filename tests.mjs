@@ -230,13 +230,17 @@ function onlyMusic(id) {
 }
 frame(1000);
 onlyMusic("breeze");
+assert.ok(labels.includes("夹住") && labels.some(v => v.endsWith(" 2.0 秒")));
 assert.ok(labels.includes("分数") && labels.includes("提肛总进度"));
 assert.ok(!labels.some(v => /演示|已用时|医疗建议|放松进度|收紧进度/.test(v)));
 scene.onPointer("pointerdown", {x:195,y:628}, {pointerId:1});
-frame(2000);
+frame(1667);
+assert.ok(labels.some(v => v.endsWith(" 0.4 秒")));
+frame(333);
 assert.ok(labels.includes("+1000"));
 scene.onPointer("pointerup", {x:195,y:628}, {pointerId:1});
 frame(500);
+assert.ok(labels.includes("PERFECT"));
 assert.ok(labels.includes("1000") && labels.includes("6%"));
 tap(27,75);
 assert.ok(labels.includes("切换曲目将重新开始"));
