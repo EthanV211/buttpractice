@@ -138,13 +138,23 @@ export function draw(c, app, s) {
   glow(150, 25, 205, "#e8916b23");
   glow(0, 380, 264, (perfect ? gold : col) + (up ? "2c" : "1d"));
   if (perfect) glow(0, 520, 225, "#f0c86e5c");
-  function peach(x, y, z, face) {
-    const inhale = face === "inhale", effort = face === "effort";
-    const laugh = face === "laugh", ink = "#4a1530";
-    const pull = end || mode === "pick" ? 0 : tension;
+  function peach(x, y, z, effort = false) {
+    const laugh = !effort, ink = "#4a1530";
+    const active = !end && mode !== "pick" && t >= LEAD;
+    // Keep the scale continuous at both edges, including the shortest holds.
+    const ease = u => (1 - Math.cos(PI * Math.min(1, Math.max(0, u)))) / 2;
+    const attack = Math.min(300, cycle.duration * .32);
+    const rebound = Math.min(600, cycle.duration * .78);
+    const pull = !active ? 0 : effort
+      ? ease((cycle.position - attack) / (cycle.duration - attack))
+      : 1 - ease(cycle.position / rebound);
+    const pop = !active ? 0 : effort
+      ? .085 * ease(cycle.position / attack) * (1 - pull)
+      : .045 * Math.sin(PI * Math.min(1, cycle.position / rebound)) ** 2;
+    const scale = z * 1.08 * (1 + pop - .11 * pull);
     c.save();
-    c.translate(x, y + (end ? 0 : 5 - 5 * pull));
-    c.scale(z * 1.08, z * 1.08);
+    c.translate(x, y + (end ? 0 : 5 - 7 * pull));
+    c.scale(scale * (1 - .12 * pull), scale);
     // The two lobes share a continuous silhouette, with only a short crease at each end.
     const w = 59 - 4 * pull;
     if (laugh) glow(0, 0, 74, "#ffc45480");
@@ -195,39 +205,21 @@ export function draw(c, app, s) {
     for (const d of [-1,1]) {
       c.save();
       c.scale(d,1);
-      oval(inhale ? 41 : 37, inhale ? 10 : effort || laugh ? 2 : 4,
-        effort || laugh ? 15 : inhale ? 7 : 10, effort || laugh ? 8 : 5.5, "#9e365a56");
-      if (inhale || effort) {
+      oval(37,2,15,8,"#9e365a56");
+      if (effort) {
         c.beginPath();
-        c.moveTo(17,inhale ? -20 : -15);
-        c.lineTo(39,inhale ? -27 : -21);
+        c.moveTo(17,-15);
+        c.lineTo(39,-21);
         path(null,ink,3.5);
       }
-      if (inhale) {
-        oval(27,-7,11.5,12,ink);
-        oval(27,-6,8.3,9,"#260b20");
-        c.beginPath();
-        c.moveTo(31,6);
-        c.quadraticCurveTo(25,13,30,22);
-        path(null,"#a84e73a0",1.5);
-      } else if (effort || laugh) {
-        c.beginPath();
-        c.moveTo(35,-12);
-        c.lineTo(18,-5);
-        c.lineTo(33,1);
-        path(null,ink,5);
-      } else {
-        c.beginPath();
-        c.moveTo(17,-8);
-        c.quadraticCurveTo(26,1,37,-8);
-        path(null,ink,3.8);
-      }
+      c.beginPath();
+      c.moveTo(35,-12);
+      c.lineTo(18,-5);
+      c.lineTo(33,1);
+      path(null,ink,5);
       c.restore();
     }
-    if (inhale) {
-      oval(0,17,7,7,"#b25978",ink,2);
-      oval(0,17,4.5,4.5,"#350d21");
-    } else if (laugh) {
+    if (laugh) {
       c.beginPath();
       c.moveTo(-11,7);
       c.lineTo(11,7);
@@ -237,25 +229,11 @@ export function draw(c, app, s) {
       oval(0,17,5.8,2.5,"#ff90ad");
     } else {
       c.beginPath();
-      if (effort) {
-        c.moveTo(-10,11);
-        c.bezierCurveTo(-3,3,-1,18,10,10);
-      } else {
-        c.moveTo(-7,8);
-        c.quadraticCurveTo(0,15,7,8);
-      }
+      c.moveTo(-10,11);
+      c.bezierCurveTo(-3,3,-1,18,10,10);
       path(null,ink,3);
     }
     c.restore();
-    if (inhale || face === "relax") {
-      oval(45,-31,3.3,3.3,null,"#b5efff",.9);
-      for (const dx of [-1,1]) {
-        c.beginPath();
-        c.moveTo(51+dx*3,-24);
-        c.lineTo(51-dx*3,-18);
-        path(null,"#d8faff",1);
-      }
-    }
     if (effort) {
       c.beginPath();
       c.moveTo(-49,-43);
@@ -285,7 +263,7 @@ export function draw(c, app, s) {
     glow(0, 118, 150, cyan + "2f");
     for (const radius of [87, 96])
       oval(0, 118, radius, radius, null, cyan + "40", 1.5);
-    peach(0, 118, .98 + .035 * pulse, "relax");
+    peach(0, 118, .98 + .035 * pulse);
     star(-83, 74, 8, gold);
     star(85, 165, 6, cyan);
     txt("选择音乐", 0, 249, 30);
@@ -388,11 +366,7 @@ export function draw(c, app, s) {
       star(j * 74, -48 * j, 7 + tension * 4, col);
       star(j * 86, -33 * j, 3, white);
     }
-    // Reaction timing only changes the portrait, never the note chart.
-    const face = feedback?.index === 0 && age < .5 ? "laugh"
-      : up ? "effort"
-      : cycle.position < 450 ? "inhale" : "relax";
-    peach(0, 1, 1, face);
+    peach(0, 1, 1, up);
     txt(up ? "呼气" : "吸气", -129, -8, 25, col);
     txt("呼 吸", -129, 19, 12, dim);
     txt(up ? "上提" : "放松", 129, -8, 25, col);
@@ -632,7 +606,7 @@ export function draw(c, app, s) {
       star(d * 123, 176, 3, white);
       star(d * 94, 188, 3, accent);
     }
-    peach(-43, 162, 0.87, r.groups === groups ? "laugh" : "relax");
+    peach(-43, 162, 0.87);
     const badge = (radius) =>
       Array.from({ length: 6 }, (_, j) => [
         50 + radius * Math.sin((j * PI) / 3),
