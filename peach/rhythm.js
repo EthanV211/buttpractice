@@ -14,6 +14,8 @@ export function round() {
     counts: [0, 0, 0, 0],
     feedback: null,
     held: false,
+    fillMs: 0,
+    fillTime: 0,
     groups: 0,
   };
 }
@@ -107,4 +109,23 @@ export function challenge(r) {
       "36 秒命中 " + r.groups + " 组，你能比我多一组吗？",
     ];
   return ["桃子动了，我还没动", "这一局 0 命中，你中一组就赢我了。"];
+}
+
+// Integrate the previous finger state before applying a new pointer edge.
+// Remain silent at rest, even when many frames land on the same endpoint.
+export function moveFill(r, ms) {
+  const time = Math.min(ms, LEAD + DURATION);
+  if (time <= r.fillTime) return null;
+  const dt = time - r.fillTime;
+  r.fillTime = time;
+  const before = r.fillMs;
+  r.fillMs = Math.max(0, Math.min(PHASE, before + (r.held ? dt : -dt)));
+  if (before === r.fillMs) return null;
+  if (r.fillMs === PHASE) return "right";
+  if (r.fillMs === 0) return "left";
+  const mid = PHASE / 2;
+  if ((before < mid && r.fillMs >= mid) || (before > mid && r.fillMs <= mid)) {
+    return "middle";
+  }
+  return null;
 }

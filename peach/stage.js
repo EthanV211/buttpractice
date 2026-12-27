@@ -1,4 +1,4 @@
-import { challenge, grade, cycleAt, GROUPS, LEAD } from "./rhythm.js";
+import { PHASE, challenge, grade, cycleAt, GROUPS, LEAD } from "./rhythm.js";
 const apricot = "#f2a682",
   cyan = "#8ce8c7",
   gold = "#f0c86e",
@@ -176,17 +176,19 @@ export function draw(c, app, s) {
         c.lineTo(33 + j * 5, 22);
         path(null, "#ffbed4", 1.5);
       }
-      c.beginPath();
-      // Ease the closed eyelid into the two strokes of the effort expression.
-      c.moveTo(36, 4 - 9 * expression);
-      c.quadraticCurveTo(
-        26,
-        18 * (1 - expression),
-        15 + expression,
-        4 + expression,
-      );
-      c.lineTo(15 + 19 * expression, 4 + 7 * expression);
-      path(null, "#3a1228", 5);
+      // Flatten the open eye before folding it into the squeeze.
+      const open = Math.max(0, 1 - 2 * expression);
+      const squeeze = Math.max(0, 2 * expression - 1);
+      if (open > 0) {
+        oval(26, 4, 7 + 5.5 * (1 - open), 2.5 + 8 * open, "#3a1228");
+        oval(26 - d * 2, 4 - 4 * open, 2.4 * open, 2.6 * open, "#fff9f3");
+      } else {
+        c.beginPath();
+        c.moveTo(36, 4 - 9 * squeeze);
+        c.lineTo(16, 4 + squeeze);
+        c.lineTo(16 + 18 * squeeze, 4 + 7 * squeeze);
+        path(null, "#3a1228", 5);
+      }
       c.restore();
     }
     const width = 6 + 4 * expression,
@@ -581,13 +583,10 @@ export function draw(c, app, s) {
   const bx = (button.cx - cx) / k,
     by = (button.cy - top) / k + (pushed ? 5 : 0);
   const bw = (button.width / k) * (pushed ? 0.975 - 0.03 * impact : 1);
-  const warm = up && !end && !paused;
-  const base = perfect ? "#8d6b33" : warm ? "#8a4226" : "#2b594f";
-  const surface = perfect
-    ? ["#ffe9a8", "#f0c86e", "#c9a34f"]
-    : warm
-      ? ["#cb8964", "#bd7753", "#a85d3a"]
-      : ["#5da38d", "#4f907b", "#3d7a63"];
+  const warm = playing && held;
+  const fill = playing ? r.fillMs / PHASE : 0;
+  const base = warm ? "#8a4226" : "#2b594f";
+  const surface = ["#5da38d", "#468673", "#306b58"];
   const label = demo
     ? "点击开始挑战"
     : end
@@ -646,14 +645,57 @@ export function draw(c, app, s) {
     }
     c.restore();
   }
-  rect(bx - bw / 2, by - 30, bw, pushed ? 65 : 69, 35, base);
+  const left = bx - bw / 2;
+  rect(left, by - 30, bw, pushed ? 65 : 69, 35, base);
+  rect(left, by - 34, bw, 68, 34, gradient(by - 34, 68, ...surface));
+  // Draw the filled circular segments directly: some hosts ignore clip().
+  if (fill > 0) {
+    const radius = 34,
+      x0 = left + radius,
+      x1 = left + bw - radius,
+      x = left + bw * fill;
+    const heightAt = (px) =>
+      Math.sqrt(Math.max(0, radius ** 2 - Math.max(0, x0 - px, px - x1) ** 2));
+    c.beginPath();
+    if (x < x0) {
+      const angle = Math.acos(Math.min(1, (x0 - x) / radius));
+      c.arc(x0, by, radius, PI - angle, PI + angle);
+    } else {
+      c.arc(x0, by, radius, PI / 2, (3 * PI) / 2);
+      if (x <= x1) {
+        c.lineTo(x, by - radius);
+        c.lineTo(x, by + radius);
+      } else {
+        const angle = Math.acos(Math.min(1, (x - x1) / radius));
+        c.lineTo(x1, by - radius);
+        c.arc(x1, by, radius, -PI / 2, -angle);
+        c.lineTo(x, by + heightAt(x));
+        c.arc(x1, by, radius, angle, PI / 2);
+      }
+    }
+    c.closePath();
+    path(gradient(by - 34, 68, "#e1996a", "#bf7049", "#9e5033"));
+    if (fill < 1) {
+      const h = heightAt(x);
+      const spread = Math.min(12, h * 0.35, x - left, left + bw - x);
+      if (spread > 0.1) {
+        const shine = c.createLinearGradient(x - spread, 0, x + spread, 0);
+        shine.addColorStop(0, "#ffedc000");
+        shine.addColorStop(0.5, "#ffedc080");
+        shine.addColorStop(1, "#ffedc000");
+        const sh = Math.min(heightAt(x - spread), heightAt(x + spread));
+        rect(x - spread, by - sh, spread * 2, sh * 2, 0, shine);
+        if (h > 2) rect(x - 1, by - h + 1, 2, 2 * h - 2, 1, "#fff6d796");
+      }
+    }
+  }
   rect(
-    bx - bw / 2,
+    left,
     by - 34,
     bw,
     68,
     34,
-    gradient(by - 34, 68, ...surface),
+    null,
     perfect ? "#ffe9a8" : warm ? "#f7ccb3" : "#a3d7c6",
   );
   if (active) {
@@ -681,24 +723,12 @@ export function draw(c, app, s) {
     c.restore();
   }
   rect(bx - bw * 0.29, by - 29, bw * 0.58, 5, 2.5, "#ffffff38");
-  if (playing) {
-    const w = bw - 70;
-    rect(bx - w / 2, by + 15, w, 5, 2.5, "#050a0a55");
-    if (progress > 0)
-      rect(bx - w / 2, by + 15, w * progress, 5, 2.5, perfect ? ink : white);
-
-    oval(bx - w / 2 + progress * w, by + 17.5, 4.5, 4.5, white, base, 1);
-  }
-  txt(
-    label + (playing ? "  " + cycle.remaining.toFixed(2) + " 秒" : "  ›"),
-    bx,
-    by - (playing ? 6 : 0),
-    24,
-    perfect ? ink : "#ffffff",
-    "center",
-    900,
-    pushed ? bw - 62 : bw - 28,
-  );
+  const caption =
+    label + (playing ? "  " + cycle.remaining.toFixed(2) + " 秒" : "  ›");
+  const maxTextWidth = pushed ? bw - 62 : bw - 28;
+  if (playing)
+    txt(caption, bx, by + 1.5, 24, "#10251f80", "center", 900, maxTextWidth);
+  txt(caption, bx, by, 24, "#ffffff", "center", 900, maxTextWidth);
   const limit = band(670, 720) * 2;
   txt(
     end

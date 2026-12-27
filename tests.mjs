@@ -78,3 +78,28 @@ for (const [groups, best, perfect, expected] of [
   );
 }
 console.log("6 result messages OK");
+import { moveFill } from "./peach/rhythm.js";
+const meter = round();
+for (const [time, held, position, sound] of [
+  [1000, false, 0, null],
+  [1500, true, 500, null],
+  [1800, false, 200, null],
+  [3600, true, 2000, "right"],
+  [4100, true, 2000, null],
+  [5100, false, 1000, "middle"],
+  [6100, false, 0, "left"],
+  [6500, false, 0, null],
+]) {
+  meter.held = held;
+  assert.equal(moveFill(meter, time), sound);
+  assert.equal(meter.fillMs, position);
+}
+const all = round();
+const pings = [];
+for (let t = 0; t <= 37000; t += 10) {
+  const ping = moveFill(all, t);
+  if (ping) pings.push(ping);
+  all.held = cycleAt(t).up;
+}
+assert.deepEqual(pings, Array(9).fill(["middle", "right", "middle", "left"]).flat());
+console.log("Reversal, clamp and 18 midpoint + 18 endpoint cues OK");

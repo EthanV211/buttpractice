@@ -1,6 +1,20 @@
 import { draw, inside } from "../stage.js";
-import { round, edge, advance, PERIOD, DURATION, LEAD } from "../rhythm.js";
+import {
+  moveFill,
+  round,
+  edge,
+  advance,
+  PERIOD,
+  DURATION,
+  LEAD,
+} from "../rhythm.js";
 export function createScene() {
+  const tones = {};
+  function stopTones() {
+    tones.left.pause();
+    tones.middle.pause();
+    tones.right.pause();
+  }
   let app,
     r,
     t,
@@ -83,6 +97,7 @@ export function createScene() {
     cueStarted = false;
     cue.pause();
     miss.pause();
+    stopTones();
     start = performance.now();
   }
   function pause() {
@@ -91,6 +106,7 @@ export function createScene() {
     music.pause();
     cue.pause();
     miss.pause();
+    stopTones();
     songStarted = false;
     cueStarted = false;
     finger = null;
@@ -98,6 +114,14 @@ export function createScene() {
   function tick() {
     if (mode !== "run") return;
     t = performance.now() - start;
+    const arrival = moveFill(r, t);
+    if (arrival) {
+      const ping = tones[arrival];
+      try {
+        ping.currentTime = 0;
+      } catch {}
+      play(ping);
+    }
     syncAudio();
     const prev = r.next;
     advance(r, t);
@@ -124,6 +148,11 @@ export function createScene() {
       try {
         record = Number(localStorage.getItem("peach.holds4.best")) || 0;
       } catch {}
+      tones.left = new Audio("detail/assets/left.mp3");
+      tones.middle = new Audio("detail/assets/middle.mp3");
+      tones.middle.volume = 0.28;
+      tones.right = new Audio("detail/assets/right.mp3");
+      tones.left.volume = tones.right.volume = 0.21;
       music = new Audio("detail/assets/breeze.mp3");
       music.volume = 0.68;
       cue = new Audio("detail/assets/cycle.mp3");
@@ -136,6 +165,7 @@ export function createScene() {
       pause();
       cue.pause();
       miss.pause();
+      stopTones();
     },
     cancelPress: pause,
     update() {
