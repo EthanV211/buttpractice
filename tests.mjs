@@ -125,6 +125,17 @@ for (const track of tracks) {
   for (const [i, duration] of track.holds.entries()) {
     const at = 1000 + i * track.period;
     assert.ok(duration > 0 && duration < track.period);
+    const gap = track.period - duration;
+    assert.ok(gap >= 1800, track.name + " #" + (i + 1) + " gap " + gap + "ms");
+    // The incoming note must be visible throughout the reaction window.
+    if (i + 1 < track.holds.length) {
+      const next = at + track.period;
+      const preview = cycleAt(next - 1800, false, track);
+      assert.equal(preview.up, false);
+      assert.notEqual(preview.approach, null);
+      assert.equal(preview.noteMs, track.holds[i + 1]);
+      assert.equal(preview.remaining, 1.8);
+    }
     assert.equal(cycleAt(at - 1, false, track).noteMs, duration);
     assert.equal(cycleAt(at, false, track).duration, duration);
     assert.equal(cycleAt(at + duration, false, track).duration, track.period-duration);
