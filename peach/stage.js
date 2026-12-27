@@ -1,5 +1,5 @@
 import { tracks, orbit } from "./tracks.js";
-import { challenge, grade, cycleAt, LEAD } from "./rhythm.js";
+import { challenge, grade, cycleAt, LEAD, DURATION } from "./rhythm.js";
 const apricot = "#f2a682",
   cyan = "#8ce8c7",
   gold = "#f0c86e",
@@ -284,41 +284,37 @@ export function draw(c, app, s) {
   }
   const margin = band(0, 58);
   const score = demo ? 0 : r.score;
-  const scoreX = margin - (demo || end ? 0 : ps + 4);
-  const menuX = -margin, menuW = Math.min(160, margin * 1.06);
-  if (demo) {
+  const overall = demo ? 0 : Math.min(1, cycle.elapsed / DURATION);
+  const menuX = -margin, menuW = Math.min(164, margin * 1.03);
+  if (!end) {
     areas.music = {x: cx+menuX*k, y: top, width: menuW*k, height: 55*k};
-    rect(menuX, 2, menuW, 49, 15, "#20453e", s.open ? cyan : "#488272");
-    for (const [i,h] of [10,22,15,8].entries())
-      rect(menuX+13+i*5, 26-h/2, 3, h, 1.5, cyan);
-    txt(track.name, menuX+39, 27, 18, white, "left", 800, menuW-69);
-    const x = menuX+menuW-17, dy = s.open ? -4 : 4;
-    poly([[x-6,26-dy/2],[x+6,26-dy/2],[x,26+dy]], cyan);
-    txt("不如提肛", margin, 16, 22, white, "right", 900, 2*margin-menuW-8);
-    txt(track.bpm + " BPM  /  36 秒", margin, 41, 12, dim, "right", 600, 2*margin-menuW-8);
+    rect(menuX, 2, menuW, 49, 24, "#20453e", s.open ? cyan : "#488272");
+    c.save();
+    c.translate(menuX+25, 26);
+    c.rotate(2*PI*t/3600);
+    oval(0,0,20,20,"#081417","#558379",1);
+    for (const radius of [10,13,16,18]) oval(0,0,radius,radius,null,"#35514e",.8);
+    for (const angle of [0,PI]) {
+      c.beginPath();
+      c.arc(0,0,14,angle+.1,angle+.67);
+      path(null,"#b1e7d34d",8);
+    }
+    oval(0,0,8,8,track === orbit ? cyan : apricot);
+    oval(0,0,2.5,2.5,"#172a27");
+    star(0,-14,3,white);
+    c.restore();
+    txt(track.name, menuX+51, 27, 17, white, "left", 800, menuW-76);
+    const x = menuX+menuW-15, dy = s.open ? -4 : 4;
+    poly([[x-5,26-dy/2],[x+5,26-dy/2],[x,26+dy]], cyan);
+    const right = margin - (demo ? 0 : ps+6);
+    const space = margin+right-menuW-8;
+    txt("不如提肛", right, 16, 22, white, "right", 900, space);
+    txt(track.bpm + " BPM  /  36 秒", right, 41, 12, dim, "right", 600, space);
   } else {
-  txt("不如提肛", -margin, 16, 23, white, "left", 900, margin + scoreX - 88);
-  txt(
-    track.name + "  /  36 秒",
-    -margin,
-    41,
-    12,
-    dim,
-    "left",
-    600,
-    margin + scoreX - 85,
-  );
-  txt("S C O R E", scoreX, 10, 10, dim, "right");
-  txt(
-    String(score)
-      .padStart(6, "0")
-      .replace(/(...)$/, ",$1"),
-    scoreX,
-    35,
-    22,
-    white,
-    "right",
-  );
+    txt("不如提肛", -margin, 16, 23, white, "left");
+    txt(track.name + "  /  36 秒", -margin, 41, 12, dim, "left");
+    txt("总分", margin, 10, 13, dim, "right");
+    txt(String(score), margin, 36, 26, gold, "right");
   }
   if (!demo && !end) {
     const x = margin - ps / 2;
@@ -335,7 +331,7 @@ export function draw(c, app, s) {
     else for (let j of [-5, 2]) rect(x + j, ps / 2 - 7, 3, 14, 1.5, white);
   }
   rect(-margin, 58, 2 * margin, 3, 1.5, "#ffffff25");
-  rect(-margin, 58, (2 * margin * (cycle.elapsed / 1000)) / 36, 3, 1.5, col);
+  rect(-margin, 58, 2 * margin * overall, 3, 1.5, col);
   const a = band(65, 255);
   if (!end) {
     const scale = Math.min(1, a / 163);
@@ -370,7 +366,7 @@ export function draw(c, app, s) {
     txt(up ? "呼气" : "吸气", -129, -8, 25, col);
     txt("呼 吸", -129, 19, 12, dim);
     txt(up ? "上提" : "放松", 129, -8, 25, col);
-    txt(demo ? "演示" : "连击 " + r.combo, 129, 19, 13, dim);
+
     c.restore();
     const m = band(270, 365);
     const cardWidth = Math.min(94, m - 77);
@@ -379,31 +375,34 @@ export function draw(c, app, s) {
         const left = side < 0 ? -m - 6 : m + 6 - cardWidth;
         rect(left, 284, cardWidth, 78, 16, "#1b2d29ec", "#b8d4cb2b");
       }
-    txt("已用时", -m, 298, 12, dim, "left");
-    txt(
-      (cycle.position / 1000).toFixed(2) + "s",
-      -m,
-      324,
-      22,
-      white,
-      "left",
-      800,
-      m - 58,
-    );
-    txt("每段 " + (cycle.duration / 1000).toFixed(2) + "s", -m, 348, 11, col, "left", 600, m - 55);
-    txt(up ? "收紧进度" : "放松进度", m, 298, 12, dim, "right");
-    txt(
-      Math.floor(progress * 100) + "%",
-      m,
-      324,
-      23,
-      col,
-      "right",
-      800,
-      m - 58,
-    );
-    rect(m - 48, 346, 48, 4, 2, "#ffffff30");
-    rect(m - 48, 346, 48 * progress, 4, 2, col);
+    const center = -m - 6 + cardWidth/2;
+    const gain = feedback?.value || 0;
+    const flash = gain && age < .85 ? 1-age/.85 : 0;
+    const pulse = flash ? Math.sin(Math.min(1,age/.42)*PI) : 0;
+    const shown = score - Math.round(gain * Math.max(0, 1-age/.32)**3);
+    if (flash) {
+      c.save();
+      c.globalAlpha = flash;
+      glow(center,323,69,"#ffbe498c");
+      rect(center-cardWidth/2,284,cardWidth,78,16,null,gold);
+      for (let j=0;j<8;j++) {
+        const angle = j*PI/4;
+        const radius = 30+20*(1-flash);
+        star(center+Math.cos(angle)*radius,320+Math.sin(angle)*radius,4*flash,white);
+      }
+      txt("+"+gain,center,277-32*(1-flash),20,gold);
+      c.restore();
+    }
+    txt("分数",center,299,14,dim);
+    txt(String(shown),center,324,25+7*pulse,flash ? "#ffe59c" : gold,"center",900,cardWidth-8);
+    if (!demo) txt("连击 " + r.combo, center,348,12,flash ? gold : dim);
+    else star(center,347,5,gold);
+    const right = -center;
+    txt("提肛总进度",right,299,14,dim,"center",700,cardWidth-6);
+    txt(Math.floor(overall*100)+"%",right,324,24,cyan);
+    const width = cardWidth-24;
+    rect(right-width/2,346,width,5,2.5,"#ffffff30");
+    if (overall) rect(right-width/2,346,width*overall,5,2.5,cyan);
     const W = (y) => 36 + (y - 258) * 0.265;
     const quad = (y, b, d, bg, stroke, l) =>
       poly(
@@ -806,7 +805,7 @@ export function draw(c, app, s) {
   const limit = band(670, 720) * 2;
   txt(
     end
-      ? "截图留纪念  ·  成绩仅反映手指节奏"
+      ? "截图留纪念"
       : demo
         ? "音符触线时按住  ·  消失后放松"
         : "呼气上提  ·  吸气放松  ·  别憋气",
@@ -818,13 +817,13 @@ export function draw(c, app, s) {
     600,
     limit,
   );
-  txt("仅趣味跟练，不构成医疗建议", 0, 706, 11, dim, "center", 500, limit);
-  if (demo && s.open) {
+
+  if (s.open) {
     const x = Math.max(menuX, -band(56, 217));
     const width = Math.min(268, band(56, 217)*2);
     const box = (left, y, w, h) => ({x:cx+left*k,y:top+y*k,width:w*k,height:h*k});
     rect(x, 57, width, 158, 18, "#122c28", "#508878");
-    txt("选择音乐", x+16, 78, 14, dim, "left");
+    txt(demo ? "选择音乐" : "切换曲目将重新开始", x+16, 78, 14, dim, "left");
     areas.menu = tracks.map((item, i) => {
       const y = 96 + i*56, active = item === track, playing = s.listening === item;
       if (active) rect(x+6, y, width-12, 54, 12, "#255046");

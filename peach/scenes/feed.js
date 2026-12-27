@@ -1,36 +1,20 @@
+import { createPreview } from "../preview.js";
 import { draw, inside } from "../stage.js";
 import { orbit, tracks } from "../tracks.js";
 
 export function createScene() {
-  let app, start, press, areas, preview, previewAt;
+  let app, start, press, areas;
   let open = false;
-  function stop() {
-    preview?.audio.pause();
-    preview = null;
-  }
+  const preview = createPreview();
   function close() {
-    stop();
+    preview.stop();
     open = false;
     press = null;
-  }
-  function listen(track) {
-    const same = preview?.track === track;
-    stop();
-    if (same) return;
-    const audio = new Audio("assets/" + track.id + "-preview.mp3");
-    audio.volume = 0.68;
-    preview = { audio, track };
-    previewAt = performance.now();
-    try {
-      audio.play()?.catch?.(() => {
-        if (preview?.audio === audio) stop();
-      });
-    } catch { stop(); }
   }
   function target(p) {
     if (inside(p, areas.music)) return "toggle";
     if (!open) return inside(p, areas.button) ? "start" : null;
-    for (const [i, row] of areas.menu.entries()) {
+    for (const [i, row] of (areas.menu ?? []).entries()) {
       if (inside(p, row.listen)) return "listen" + i;
       if (inside(p, row)) return "select" + i;
     }
@@ -45,7 +29,7 @@ export function createScene() {
     cancelPress: close,
     unmount: close,
     update() {
-      if (preview && performance.now() - previewAt >= 8000) stop();
+      preview.update();
       return true;
     },
     render(c) {
@@ -71,7 +55,7 @@ export function createScene() {
         if (!ok || type !== "pointerup") return;
         if (action === "start") return "enter-detail";
         if (action === "toggle" && !open) open = true;
-        else if (action.startsWith("listen")) listen(tracks[Number(action.slice(6))]);
+        else if (action.startsWith("listen")) preview.listen(tracks[Number(action.slice(6))]);
         else {
           if (action.startsWith("select")) {
             app.store.track = tracks[Number(action.slice(6))];

@@ -209,9 +209,9 @@ function frame(ms = 0) {
   labels.length = 0;
   scene.render(ctx);
 }
-function tap(y) {
+function tap(y, x = 195) {
   for (const type of ["pointerdown", "pointerup"])
-    scene.onPointer(type, {x:195, y}, {pointerId:1});
+    scene.onPointer(type, {x, y}, {pointerId:1});
   frame();
 }
 function onlyMusic(id) {
@@ -219,6 +219,29 @@ function onlyMusic(id) {
 }
 frame(1000);
 onlyMusic("breeze");
+assert.ok(labels.includes("分数") && labels.includes("提肛总进度"));
+assert.ok(!labels.some(v => /演示|已用时|医疗建议|放松进度|收紧进度/.test(v)));
+scene.onPointer("pointerdown", {x:195,y:628}, {pointerId:1});
+frame(2000);
+assert.ok(labels.includes("+1000"));
+scene.onPointer("pointerup", {x:195,y:628}, {pointerId:1});
+frame(500);
+assert.ok(labels.includes("1000") && labels.includes("6%"));
+tap(27,75);
+assert.ok(labels.includes("切换曲目将重新开始"));
+tap(123,244);
+assert.equal([...playing][0].path,"assets/orbit-preview.mp3");
+frame(4000);
+assert.ok(labels.includes("6%"));
+tap(27,75);
+assert.ok(labels.includes("1000") && labels.includes("6%"));
+assert.ok([...playing].some(a => a.path.endsWith("breeze.mp3")));
+tap(27,75);
+tap(123,90);
+assert.equal(app.store.track, tracks[0]);
+assert.ok(labels.includes("0%") && labels.includes("0"));
+frame(1000);
+onlyMusic("orbit");
 frame(36000);
 tap(628);
 assert.ok(labels.includes("星轨脉冲") && labels.includes("原版音乐"));

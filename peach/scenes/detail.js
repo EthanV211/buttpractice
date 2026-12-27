@@ -1,3 +1,4 @@
+import { createPreview } from "../preview.js";
 import { tracks, orbit } from "../tracks.js";
 import { draw, inside } from "../stage.js";
 import {
@@ -10,6 +11,38 @@ import {
 } from "../rhythm.js";
 export function createScene() {
   const tones = {};
+  const clips = createPreview();
+  let open = false, resumeAfterMenu = false;
+  function closeMenu() {
+    clips.stop();
+    open = false;
+    if (resumeAfterMenu && !r.held) {
+      mode = "run";
+      start = performance.now() - t;
+      syncAudio();
+    }
+    resumeAfterMenu = false;
+  }
+  function menuTap(p) {
+    if (!open) {
+      const running = mode === "run";
+      pause();
+      resumeAfterMenu = running;
+      open = true;
+      return;
+    }
+    const i = areas.menu?.findIndex(row => inside(p, row)) ?? -1;
+    if (i >= 0 && inside(p, areas.menu[i].listen)) {
+      clips.listen(tracks[i]);
+      return;
+    }
+    if (i >= 0 && track !== tracks[i]) {
+      resumeAfterMenu = false;
+      closeMenu();
+      select(tracks[i]);
+      begin();
+    } else closeMenu();
+  }
   let track = orbit, previewing = false, previewStart = 0;
   function stopPreview() {
     previewing = false;
@@ -141,6 +174,8 @@ export function createScene() {
     start = performance.now();
   }
   function pause() {
+    clips.stop();
+    open = resumeAfterMenu = false;
     if (mode === "pick") return stopPreview();
     if (mode !== "run") return;
     mode = "pause";
@@ -202,6 +237,8 @@ export function createScene() {
     },
     cancelPress: pause,
     update() {
+      clips.update();
+      if (open) return !!clips.track;
       if (mode === "pick" && previewing) {
         t = performance.now() - previewStart;
         if (blocked || t >= DURATION) stopPreview();
@@ -211,7 +248,7 @@ export function createScene() {
       return mode === "run";
     },
     render(c) {
-      areas = draw(c, app, { t, r, mode, record, previewing, blocked });
+      areas = draw(c, app, { t, r, mode, record, previewing, blocked, open, listening: clips.track });
     },
     onPointer(type, p, e) {
       if (type !== "pointermove") app.invalidate();
@@ -223,6 +260,10 @@ export function createScene() {
           const index = areas.rows.findIndex(row => inside(p, row));
           if (index >= 0) audition(tracks[index]);
           else if (inside(p, areas.button)) begin();
+          return;
+        }
+        if (open || inside(p, areas.music)) {
+          menuTap(p);
           return;
         }
         if (mode !== "run") {
