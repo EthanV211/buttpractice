@@ -71,7 +71,7 @@ export function createScene() {
     if (pos >= 0 && !cueStarted) {
       cueStarted = true;
       try {
-        cue.currentTime = pos / 1000;
+        cue.currentTime = (t - LEAD) / 1000;
       } catch {}
       play(cue);
     }
@@ -137,7 +137,7 @@ export function createScene() {
       music.pause();
       record = Math.max(record, r.score);
       try {
-        localStorage.setItem("peach.holds4.best", String(record));
+        localStorage.setItem("peach.dream.best", String(record));
       } catch {}
     }
   }
@@ -145,12 +145,12 @@ export function createScene() {
     mount(a) {
       app = a;
       try {
-        record = Number(localStorage.getItem("peach.holds4.best")) || 0;
+        record = Number(localStorage.getItem("peach.dream.best")) || 0;
       } catch {}
       tones.left = new Audio("detail/assets/left.mp3");
       tones.right = new Audio("detail/assets/right.mp3");
       tones.left.volume = tones.right.volume = 0.21;
-      music = new Audio("detail/assets/breeze.mp3");
+      music = new Audio("detail/assets/dream.mp3");
       music.volume = 0.68;
       cue = new Audio("detail/assets/cycle.mp3");
       cue.volume = cueLevel;

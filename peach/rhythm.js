@@ -1,9 +1,14 @@
 // An initial rest gives the player one second to see the first gold note.
-export const PHASE = 2000,
-  PERIOD = 2 * PHASE,
+export const HOLDS = [2000, 1500, 2500, 1000, 3000, 1500, 2000, 1000, 2500];
+export const PERIOD = 4000,
   LEAD = 1000,
   DURATION = 36000,
-  GROUPS = DURATION / PERIOD;
+  GROUPS = HOLDS.length;
+
+function holdAt(start) {
+  const i = Math.floor((start - LEAD) / PERIOD);
+  return HOLDS[Math.max(0, Math.min(GROUPS - 1, i))];
+}
 export function round() {
   return {
     next: LEAD,
@@ -14,7 +19,7 @@ export function round() {
     counts: [0, 0, 0, 0],
     feedback: null,
     held: false,
-    fillMs: 0,
+    fill: 0,
     fillTime: 0,
     groups: 0,
   };
@@ -37,7 +42,7 @@ function judge(r, index, t) {
 }
 export function advance(r, t) {
   // Only gold holds are judged. The next breath never needs a release tap.
-  while (r.next < LEAD + DURATION && t >= r.next + PHASE) {
+  while (r.next < LEAD + DURATION && t >= r.next + holdAt(r.next)) {
     judge(r, r.pending ?? 3, t);
   }
 }
@@ -47,7 +52,7 @@ export function edge(r, t, down) {
   r.held = down;
   if (!down) {
     // Allow a small margin for lifting a finger near the end of a hold.
-    if (r.pending !== null && t < r.next + PHASE - 100) r.pending = 3;
+    if (r.pending !== null && t < r.next + holdAt(r.next) - 100) r.pending = 3;
     return false;
   }
   const d = Math.abs(t - r.next);
@@ -74,21 +79,18 @@ export function cycleAt(ms, demo = false) {
       ? (ms - LEAD) % DURATION
       : Math.min(DURATION, ms - LEAD);
   const phase = elapsed % PERIOD;
-  const up = !lead && elapsed < DURATION && phase < PHASE;
-  const position = elapsed === DURATION ? PHASE : phase % PHASE;
-  const approach = lead
-    ? ms / LEAD
-    : !up && (demo || elapsed < DURATION - PHASE)
-      ? position / PHASE
-      : null;
+  const hold = holdAt(LEAD + elapsed);
+  const up = !lead && elapsed < DURATION && phase < hold;
+  const duration = lead ? LEAD : up ? hold : PERIOD - hold;
+  const position = lead ? ms : elapsed === DURATION ? duration : up ? phase : phase - hold;
+  const progress = position / duration;
+  const upcoming = (Math.floor(elapsed / PERIOD) + (up || lead ? 0 : 1)) % GROUPS;
   return {
-    elapsed,
-    position,
-    up,
-    approach,
-    progress: position / PHASE,
-    remaining: (PHASE - position) / 1000,
-    tension: lead ? 0 : (1 - Math.cos((2 * Math.PI * phase) / PERIOD)) / 2,
+    elapsed, position, duration, up, progress,
+    noteMs: HOLDS[upcoming],
+    approach: lead || (!up && (demo || elapsed < DURATION - PERIOD)) ? progress : null,
+    remaining: (duration - position) / 1000,
+    tension: lead ? 0 : (1 - Math.cos(Math.PI * (up ? progress : 1 + progress))) / 2,
   };
 }
 
@@ -118,10 +120,20 @@ export function moveFill(r, ms) {
   if (time <= r.fillTime) return null;
   const dt = time - r.fillTime;
   r.fillTime = time;
-  const before = r.fillMs;
-  r.fillMs = Math.max(0, Math.min(PHASE, before + (r.held ? dt : -dt)));
-  if (before === r.fillMs) return null;
-  if (r.fillMs === PHASE) return "right";
-  if (r.fillMs === 0) return "left";
+  // Keep the speed of a gesture stable across group boundaries.
+  if (r.fillHeld !== r.held) {
+    r.fillHeld = r.held;
+    const start = time - dt;
+    const hold = holdAt(r.held && Math.abs(start - r.next) <= 300 ? r.next : start);
+    r.fillDuration = r.held ? hold : PERIOD - hold;
+    r.fillOrigin = r.fill;
+    r.fillStart = start;
+  }
+  const before = r.fill;
+  const delta = (time - r.fillStart) / r.fillDuration;
+  r.fill = Math.max(0, Math.min(1, r.fillOrigin + (r.held ? delta : -delta)));
+  if (before === r.fill) return null;
+  if (r.fill === 1) return "right";
+  if (r.fill === 0) return "left";
   return null;
 }

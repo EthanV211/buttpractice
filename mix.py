@@ -1,26 +1,113 @@
-"""Keep the original song unchanged. Render a separate four-second touch cue."""
-import numpy as np,subprocess
+"""Render the original 36-second dream arrangement and synchronized touch cues."""
+import json
 from pathlib import Path
-out=Path(__file__).resolve().parent/'peach/detail/assets'
-master=Path(__file__).with_name('music-36s-5f7adc37e776.wav')
-if master.is_file():
-    subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(master),'-af','atrim=start=0.02,asetpts=PTS-STARTPTS,afade=t=in:d=0.012,afade=t=out:st=35.45:d=0.52,apad=whole_dur=36','-ar','44100','-b:a','128k',str(out/'breeze.mp3')],check=True)
-sr=44100
-t=np.arange(4*sr)/sr
-# Soft, breath-like filtered noise with a warm, stable resonant layer.
-# Keep the pitch steady and swell in brightness, without a sharp initial tick.
-rng=np.random.default_rng(36)
-def air(width):
-    kernel=np.hanning(width)
-    return np.convolve(rng.normal(size=t.size),kernel/np.linalg.norm(kernel),'same')
-lift=np.sin(np.pi*t/4)**2
-attack=np.sin(np.minimum(1,t/.22)*np.pi/2)**2
-tail=np.sin(np.minimum(1,(4-t)/1.75)*np.pi/2)**2
-env=attack*tail*(.38+.62*lift)
-tone=np.sin(2*np.pi*261.63*t)+.24*lift*np.sin(2*np.pi*523.26*t)
-breath=.036*air(96)+.012*lift*air(32)
-sweep=env*(.097*tone+breath)
-subprocess.run(['ffmpeg','-loglevel','error','-y','-f','f32le','-ar',str(sr),'-ac','1','-i','-','-b:a','96k',str(out/'cycle.mp3')],input=sweep.astype('<f4').tobytes(),check=True)
+import subprocess
+
+import numpy as np
+
+root = Path(__file__).resolve().parent
+out = root / "peach/detail/assets"
+holds = np.array(json.loads(subprocess.check_output([
+    "node", "--input-type=module", "-e",
+    'import {HOLDS} from "./peach/rhythm.js"; console.log(JSON.stringify(HOLDS))'
+], cwd=root))) / 1000
+sr = 44100
+rng = np.random.default_rng(903)
+song = np.zeros((36 * sr, 2))
+cue = np.zeros(36 * sr)
+tau = 2 * np.pi
+
+
+def render(name, samples, bitrate):
+    subprocess.run([
+        "ffmpeg", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(sr),
+        "-ac", str(1 if samples.ndim == 1 else 2), "-i", "-", "-b:a", bitrate,
+        str(out / (name + ".mp3"))
+    ], input=samples.astype("<f4").tobytes(), check=True)
+
+
+def ramp(t, seconds):
+    return np.sin(np.clip(t / seconds, 0, 1) * np.pi / 2) ** 2
+
+
+def mix(start, wave, pan=0):
+    i = round(start * sr)
+    song[i:i+len(wave)] += wave[:, None] * np.sqrt([1-pan, 1+pan])
+
+
+def note(start, duration, midi, voice, level, pan=0):
+    assert 1 <= duration <= 3
+    t = np.arange(round(duration * sr)) / sr
+    phase = tau * 440 * 2 ** ((midi - 69) / 12) * t
+    if voice == "pad":
+        for side in (-1, 1):
+            wave = np.sin(phase * (1 + side * .003)) + .15 * np.sin(2 * phase)
+            mix(start, level * wave * ramp(t, .28) * ramp(duration-t, .39), side*.7)
+        return
+    if voice == "bass":
+        wave = (np.sin(phase) + .24*np.sin(2*phase)) * ramp(t, .045)
+    else:
+        # Glassy attack over a soft electric piano sustain.
+        wave = np.sin(phase + .42*np.sin(2*phase)*np.exp(-5*t))
+        wave += .27*np.sin(2.003*phase)*np.exp(-2*t) + .1*np.sin(4.01*phase)*np.exp(-6*t)
+        wave *= ramp(t, .012) * (.46 + .54*np.exp(-2*t))
+    mix(start, level * wave * ramp(duration-t, .24), pan)
+
+
+def drum(start, kind, level):
+    t = np.arange(round(.34 * sr)) / sr
+    noise = rng.normal(size=len(t))
+    if kind == "kick":
+        wave = np.sin(tau*(52*t + 2.35*(1-np.exp(-42*t)))) * np.exp(-14*t)
+    elif kind == "brush":
+        wave = (.34*noise + .46*np.sin(tau*183*t)) * np.exp(-22*t)
+    else:
+        wave = np.diff(noise, prepend=0) * np.exp(-48*t)
+    mix(start, level * wave * ramp(t, .003) * ramp(.34-t, .04), .3 if kind == "hat" else 0)
+
+
+# Bass, floating chord, held melody and answering phrase in D major.
+bars = [
+    (38, [57,61,64,66], 78, 76),
+    (33, [56,59,61,64], 76, 73),
+    (35, [54,57,61,62], 74, 78),
+    (31, [55,59,62,66], 81, 79),
+    (38, [57,61,64,66], 78, 81),
+    (40, [55,59,62,66], 83, 79),
+    (35, [54,57,61,62], 78, 74),
+    (33, [55,59,62,64], 76, 73),
+    (38, [57,61,64,66], 74, 69),
+]
+assert len(bars) == len(holds)
+for i, ((bass, chord, lead, answer), hold) in enumerate(zip(bars, holds)):
+    start = i * 4
+    rest = 4 - hold
+    note(start, hold, lead, "glass", .175, -.09)
+    note(start + hold, rest, answer, "glass", .112, .24)
+    for offset, duration in [(0, hold), (hold, rest)]:
+        note(start+offset, duration, bass, "bass", .112)
+        for key in chord:
+            note(start+offset, duration, key, "pad", .027)
+    if 1 <= i <= 7:
+        note(start+1, 1.5, chord[1]+12, "glass", .051, -.58)
+        note(start+2.5, 1.5, chord[2]+12, "glass", .046, .6)
+    for beat in range(8):
+        at = start + beat / 2
+        if beat % 4 == 0 or (i in (2, 4, 6) and beat == 3):
+            drum(at, "kick", .34 if beat == 0 else .24)
+        if beat / 2 == hold or beat in (2, 6):
+            drum(at, "brush", .19 if beat / 2 == hold else .095)
+        if i < 8:
+            drum(at + .25, "hat", .031 if beat % 2 else .019)
+    # Split the touch swell at the same release point as the melody.
+    t = np.arange(sr * 4) / sr
+    lift = np.where(t < hold, ramp(t, hold), ramp(4-t, rest))
+    cue[start*sr:(start+4)*sr] = .115 * lift * np.sin(tau*440*2**((chord[0]-69)/12)*t)
+
+song[-sr:] *= ramp(np.arange(sr)[::-1]/sr, 1)[:, None]
+song = np.tanh(song * 1.6)
+render("dream", .88 * song / np.abs(song).max(), "160k")
+render("cycle", cue, "64k")
 
 # Short, soft endpoint cues. No click at either end of the envelope.
 for name, hz in [('left', 392), ('right', 587.33)]:

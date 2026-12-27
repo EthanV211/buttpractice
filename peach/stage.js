@@ -1,4 +1,4 @@
-import { PHASE, challenge, grade, cycleAt, GROUPS, LEAD } from "./rhythm.js";
+import { challenge, grade, cycleAt, GROUPS, LEAD } from "./rhythm.js";
 const apricot = "#f2a682",
   cyan = "#8ce8c7",
   gold = "#f0c86e",
@@ -313,7 +313,7 @@ export function draw(c, app, s) {
     const phaseMs = cycle.position;
     const widen = up ? ease(phaseMs / 350) * (1 - ease((phaseMs - 550) / 320)) : 0;
     const expression = t < LEAD ? 0 : up
-      ? ease((phaseMs - 550) / 640)
+      ? ease((progress - 0.275) / 0.32)
       : 1 - ease(phaseMs / 540);
     peach(0, 1, 1, expression, widen);
     txt(up ? "呼气" : "吸气", -129, -8, 25, col);
@@ -339,7 +339,7 @@ export function draw(c, app, s) {
       800,
       m - 58,
     );
-    txt("每段 2.00s", -m, 348, 11, col, "left", 600, m - 55);
+    txt("每段 " + (cycle.duration / 1000).toFixed(2) + "s", -m, 348, 11, col, "left", 600, m - 55);
     txt(up ? "收紧进度" : "放松进度", m, 298, 12, dim, "right");
     txt(
       Math.floor(progress * 100) + "%",
@@ -400,10 +400,11 @@ export function draw(c, app, s) {
           W((y + b) / 2) * 1.1,
         );
     }
-    if (up) note(284 + 280 * f, 564, "#e7ab80", "按住");
+    const length = 280 * cycle.noteMs / 3000;
+    if (up) note(564 - length * (1 - f), 564, "#e7ab80", "按住");
     else if (cycle.approach !== null) {
       const bottom = 270 + 294 * cycle.approach;
-      note(bottom - 280, bottom, "#e7ab80", "按住");
+      note(bottom - length, bottom, "#e7ab80", "按住");
     }
     // Light the whole contact bar while the apricot note is being consumed.
     if (up) {
@@ -606,7 +607,7 @@ export function draw(c, app, s) {
     by = (button.cy - top) / k + (pushed ? 5 : 0);
   const bw = (button.width / k) * (pushed ? 0.975 - 0.03 * impact : 1);
   const warm = playing && held;
-  const fill = playing ? r.fillMs / PHASE : 0;
+  const fill = playing ? r.fill : 0;
   const base = warm ? "#8a4226" : "#2b594f";
   const surface = ["#5da38d", "#468673", "#306b58"];
   const label = demo

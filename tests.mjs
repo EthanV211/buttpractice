@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { round, advance, edge, grade } from "./peach/rhythm.js";
+import { HOLDS, PERIOD, DURATION, round, advance, edge, grade } from "./peach/rhythm.js";
 for (const [offset, value, rank] of [
   [0, 1000, "S"],
   [-100, 1000, "S"],
@@ -11,9 +11,9 @@ for (const [offset, value, rank] of [
   const r = round();
   for (let n = 1; n < 36; n += 4) {
     edge(r, n * 1000 + offset, true);
-    advance(r, n * 1000 + 2000);
+    advance(r, n * 1000 + HOLDS[(n-1)/4]);
     assert.equal(r.score, ((n + 3) / 4) * value);
-    edge(r, n * 1000 + 2100, false);
+    edge(r, n * 1000 + HOLDS[(n-1)/4] + 100, false);
     assert.equal(r.score, ((n + 3) / 4) * value);
   }
   assert.equal(r.groups, value ? 9 : 0);
@@ -35,18 +35,22 @@ advance(hold, 36000);
 assert.equal(hold.score, 1000);
 console.log("9 hold-only notes OK");
 import { cycleAt } from "./peach/rhythm.js";
-for (let i = 0; i < 9; i++) {
-  const t = 1000 + i * 4000;
-  for (const [off, up, remaining] of [
-    [0, true, 2],
-    [1000, true, 1],
-    [1999, true, 0.001],
-    [2000, false, 2],
-    [3000, false, 1],
-    [3999, false, 0.001],
-  ]) {
-    assert.equal(cycleAt(t + off).up, up);
-    assert.equal(cycleAt(t + off).remaining, remaining);
+assert.equal(HOLDS.length * PERIOD, DURATION);
+assert.equal(Math.min(...HOLDS), 1000);
+assert.equal(Math.max(...HOLDS), 3000);
+for (const [i, hold] of HOLDS.entries()) {
+  const t = 1000 + i * PERIOD;
+  assert.equal(cycleAt(t - 1).noteMs, hold);
+  for (const off of [0, hold - 1, hold, PERIOD - 1]) {
+    assert.equal(cycleAt(t + off).up, off < hold);
+    assert.equal(cycleAt(t + off).remaining, ((off < hold ? hold : PERIOD) - off) / 1000);
+  }
+  for (const early of [100, 101]) {
+    const game = round();
+    edge(game, t, true);
+    edge(game, t + hold - early, false);
+    advance(game, t + hold);
+    assert.equal(game.score, early === 100 ? 1000 : 0);
   }
 }
 assert.equal(cycleAt(37000).remaining, 0);
@@ -63,7 +67,7 @@ for (const [duration, score] of [
   advance(a, 3001);
   assert.equal(a.score, score);
 }
-console.log("9 x (2 s hold + 2 s rest) OK");
+console.log("Variable holds OK");
 import { challenge } from "./peach/rhythm.js";
 for (const [groups, best, perfect, expected] of [
   [9, 9, 9, "全是"],
@@ -92,7 +96,7 @@ for (const [time, held, position, sound] of [
 ]) {
   meter.held = held;
   assert.equal(moveFill(meter, time), sound);
-  assert.equal(meter.fillMs, position);
+  assert.ok(Math.abs(meter.fill - position / 2000) < 1e-9);
 }
 const all = round();
 const pings = [];
