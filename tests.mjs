@@ -237,7 +237,7 @@ scene.onPointer("pointerdown", {x:195,y:628}, {pointerId:1});
 frame(1667);
 assert.ok(labels.some(v => v.endsWith(" 0.4 秒")));
 frame(333);
-assert.ok(labels.includes("+1000"));
+assert.ok(labels.includes("PERFECT") && !labels.includes("+1000"));
 scene.onPointer("pointerup", {x:195,y:628}, {pointerId:1});
 frame(500);
 assert.ok(labels.includes("PERFECT"));

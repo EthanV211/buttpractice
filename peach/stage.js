@@ -136,8 +136,7 @@ export function draw(c, app, s) {
   c.lineCap = "round";
   c.lineJoin = "round";
   glow(150, 25, 205, "#e8916b23");
-  glow(0, 380, 264, (perfect ? gold : col) + (up ? "2c" : "1d"));
-  if (perfect) glow(0, 520, 225, "#f0c86e5c");
+  glow(0, 380, 264, col + (up ? "2c" : "1d"));
   function peach(x, y, z, effort = false) {
     const laugh = !effort, ink = "#4a1530";
     const active = !end && mode !== "pick" && t >= LEAD;
@@ -399,7 +398,7 @@ export function draw(c, app, s) {
         const radius = 30+20*(1-flash);
         star(center+Math.cos(angle)*radius,320+Math.sin(angle)*radius,4*flash,white);
       }
-      txt("+"+gain,center,277-32*(1-flash),20,gold);
+      if (feedback.index !== 0) txt("+"+gain,center,277-32*(1-flash),20,gold);
       c.restore();
     }
     txt("分数",center,299,14,dim);
@@ -588,7 +587,6 @@ export function draw(c, app, s) {
       const width = Math.min(145, band(382, 566) - 8);
       c.save();
       c.globalAlpha = Math.min(1, (1-u)*3);
-      glow(0,510,192,"#ffb82b85");
       for (const delay of [0, .16]) {
         if (u < delay) continue;
         const wave = (u-delay)/(1-delay);
@@ -605,10 +603,8 @@ export function draw(c, app, s) {
       c.translate(0,490-52*spread);
       const pop = .94 + .12*Math.sin(PI*Math.min(1,age/.32));
       c.scale(pop,pop);
-      rect(-width,-49,width*2,98,26,"#302719f7","#ffda77");
       txt("PERFECT",0,-10,51,"#96531a","center",900,width*2-24);
       txt("PERFECT",0,-13,51,"#ffe68d","center",900,width*2-24);
-      txt("+"+feedback.value,0,27,28,white);
       for (const side of [-1,1]) star(side*width*.91,-42,10,gold);
       c.restore();
     } else if (burst) {
