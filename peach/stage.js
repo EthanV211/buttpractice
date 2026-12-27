@@ -138,111 +138,144 @@ export function draw(c, app, s) {
   glow(150, 25, 205, "#e8916b23");
   glow(0, 380, 264, (perfect ? gold : col) + (up ? "2c" : "1d"));
   if (perfect) glow(0, 520, 225, "#f0c86e5c");
-  function peach(x, y, z, expression, widen = 0) {
+  function peach(x, y, z, face) {
+    const inhale = face === "inhale", effort = face === "effort";
+    const laugh = face === "laugh", ink = "#4a1530";
+    const pull = end || mode === "pick" ? 0 : tension;
     c.save();
-    c.translate(x, y);
-    c.scale(z, z);
-    // Anchor the limbs. Only the lobes and facial landmarks draw inward.
-    const pull = end ? 0.4 : tension;
-    const side = 65 - 15 * pull;
-    const notch = -30 - 16 * pull;
-    const base = 54 - 6 * pull;
-    const open = Math.max(0, 1 - 2 * expression);
-    const squeeze = Math.max(0, 2 * expression - 1);
-
-    for (const d of [-1, 1]) {
-      oval(d * 29, 49, 15, 10, "#e46b94", "#6b1d42", 2.5);
-      oval(d * 59, 10, 12, 14, "#f49ab5", "#6b1d42", 2.5);
+    c.translate(x, y + (end ? 0 : 5 - 5 * pull));
+    c.scale(z * 1.08, z * 1.08);
+    // The two lobes share a continuous silhouette, with only a short crease at each end.
+    const w = 59 - 4 * pull;
+    if (laugh) glow(0, 0, 74, "#ffc45480");
+    c.beginPath();
+    c.moveTo(0, -34);
+    c.bezierCurveTo(-12,-48,-39,-47,-51,-26);
+    c.bezierCurveTo(-w-3,-10,-w-1,14,-49,27);
+    c.bezierCurveTo(-38,44,-14,47,0,37);
+    c.bezierCurveTo(14,47,38,44,49,27);
+    c.bezierCurveTo(w+1,14,w+3,-10,51,-26);
+    c.bezierCurveTo(39,-47,12,-48,0,-34);
+    c.closePath();
+    path(gradient(-44,89,"#f7b0cc","#f999bb","#e5719c"),
+      laugh ? "#ffe579" : "#f6b3ce", laugh ? 1.8 : 1);
+    c.save();
+    for (const side of [-1,1]) {
+      const shine = c.createRadialGradient(side*27,-23,0,side*27,-23,46);
+      shine.addColorStop(0,"#fff5f8e0");
+      shine.addColorStop(.36,"#ffe1ec88");
+      shine.addColorStop(1,"#ffe1ec00");
+      path(shine);
     }
-    const g = c.createRadialGradient(-20, -30, 1, 0, 0, 76);
-    ["#ffe3ee", "#ffb2cb", "#f080a6", "#c42b68"].forEach((v, j) =>
-      g.addColorStop([0, 0.42, 0.81, 1][j], v),
-    );
-    c.beginPath();
-    const crest = 28 - 12 * pull;
-    const crown = -50 - 4 * pull;
-    const shoulder = crest + (side - crest) * 0.64;
-    c.moveTo(0, notch);
-    c.bezierCurveTo(-8, notch - 9 + 4 * pull, -crest * 0.55, crown, -crest, crown);
-    c.bezierCurveTo(-shoulder, crown, -side, -25, -side, 4);
-    c.bezierCurveTo(-side, 33, -side + 17, base, -19, base);
-    c.quadraticCurveTo(0, base - 3, 19, base);
-    c.bezierCurveTo(side - 17, base, side, 33, side, 4);
-    c.bezierCurveTo(side, -25, shoulder, crown, crest, crown);
-    c.bezierCurveTo(crest * 0.55, crown, 8, notch - 9 + 4 * pull, 0, notch);
-    path(g, "#6b1d42", 3);
-    c.beginPath();
-    c.moveTo(0, notch);
-    c.quadraticCurveTo(7, notch + 7, 3, -14 - 7 * pull);
-    path(null, "#b32b5e", 2.5);
-    c.save();
-    c.translate(-10 + 8 * pull, 1);
-    c.rotate(-0.56);
-    oval(8, -39, 11, 5, "#fff7eecc");
     c.restore();
-    for (const d of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(0,-34);
+    c.quadraticCurveTo(-5,-22,0,-9);
+    path(null,"#af537a9c",2);
+    c.beginPath();
+    c.moveTo(0,37);
+    c.quadraticCurveTo(-2,33,0,28);
+    path(null,"#bb557b77",1.5);
+    c.beginPath();
+    c.moveTo(0,-35);
+    c.quadraticCurveTo(0,-46,6,-51);
+    path(null,"#775234",3.5);
+    c.beginPath();
+    c.moveTo(3,-46);
+    c.bezierCurveTo(7,-58,23,-62,34,-57);
+    c.bezierCurveTo(31,-46,14,-39,3,-46);
+    path(gradient(-59,17,"#93edc2","#4bb38f"),"#a8e6cc",.8);
+    c.beginPath();
+    c.moveTo(3,-46);
+    c.quadraticCurveTo(17,-50,32,-56);
+    path(null,"#dbffe6",1.3);
+
+    c.save();
+    if (effort && cycle.remaining < .2) c.translate(Math.sin(t*.095)*1.3,0);
+    for (const d of [-1,1]) {
       c.save();
-      c.scale(d, 1);
-      c.translate(5 - 12 * pull, 0);
-      oval(40, 20, 12, 7, "#d95287");
-      for (let j = 0; j < 3; j++) {
+      c.scale(d,1);
+      oval(inhale ? 41 : 37, inhale ? 10 : effort || laugh ? 2 : 4,
+        effort || laugh ? 15 : inhale ? 7 : 10, effort || laugh ? 8 : 5.5, "#9e365a56");
+      if (inhale || effort) {
         c.beginPath();
-        c.moveTo(35 + j * 5, 18);
-        c.lineTo(33 + j * 5, 22);
-        path(null, "#ffbed4", 1.5);
+        c.moveTo(17,inhale ? -20 : -15);
+        c.lineTo(39,inhale ? -27 : -21);
+        path(null,ink,3.5);
       }
-      // Flatten the open eye before folding it into the squeeze.
-      if (open > 0) {
-        const height = open * (8 + 4 * widen);
-        oval(26, 4, 12.5 - open * (5.5 - 3.5 * widen), 2.5 + height, "#3a1228");
-        const shine = open * (2.5 + widen);
-        oval(26 - d * 2, 4 - height / 2, shine, shine, "#fff9f3");
+      if (inhale) {
+        oval(27,-7,11.5,12,ink);
+        oval(27,-6,8.3,9,"#260b20");
+        c.beginPath();
+        c.moveTo(31,6);
+        c.quadraticCurveTo(25,13,30,22);
+        path(null,"#a84e73a0",1.5);
+      } else if (effort || laugh) {
+        c.beginPath();
+        c.moveTo(35,-12);
+        c.lineTo(18,-5);
+        c.lineTo(33,1);
+        path(null,ink,5);
       } else {
         c.beginPath();
-        c.moveTo(36, 4 - 9 * squeeze);
-        c.lineTo(16, 4 + squeeze);
-        c.lineTo(16 + 18 * squeeze, 4 + 7 * squeeze);
-        path(null, "#3a1228", 5);
+        c.moveTo(17,-8);
+        c.quadraticCurveTo(26,1,37,-8);
+        path(null,ink,3.8);
       }
       c.restore();
     }
-    if (open > 0 && !end) {
-      const radius = (2.5 + 5.5 * widen) * open;
-      oval(0, 18 + 3 * widen, 6 + 2 * widen, radius, "#741e40", "#4a1530", 2.5);
-      oval(0, 18 + 3 * widen + radius * 0.52, 3.5 * open, radius * 0.32, "#ff96af");
-    } else {
-      const width = 6 + 4 * squeeze, lip = 18 - 9 * squeeze;
+    if (inhale) {
+      oval(0,17,7,7,"#b25978",ink,2);
+      oval(0,17,4.5,4.5,"#350d21");
+    } else if (laugh) {
       c.beginPath();
-      c.moveTo(-width, 18);
-      c.quadraticCurveTo(-width / 2, lip, 0, 18);
-      c.quadraticCurveTo(width / 2, lip, width, 18);
-      path(null, "#4a1530", 3);
+      c.moveTo(-11,7);
+      c.lineTo(11,7);
+      c.bezierCurveTo(10,24,-10,24,-11,7);
+      path("#691c40",ink,2.5);
+      rect(-8.5,8,17,3.6,1,"#fff8f2");
+      oval(0,17,5.8,2.5,"#ff90ad");
+    } else {
+      c.beginPath();
+      if (effort) {
+        c.moveTo(-10,11);
+        c.bezierCurveTo(-3,3,-1,18,10,10);
+      } else {
+        c.moveTo(-7,8);
+        c.quadraticCurveTo(0,15,7,8);
+      }
+      path(null,ink,3);
     }
-    c.beginPath();
-    c.moveTo(0, notch);
-    c.quadraticCurveTo(0, -74, 41, -68);
-    c.quadraticCurveTo(28, -46, 0, notch);
-    path(gradient(-70, 32, "#b8f3d9", "#5cb89c"), "#294f47", 2.6);
-    c.beginPath();
-    c.moveTo(1, notch - 1);
-    c.quadraticCurveTo(8, -52, 24, -61);
-    path(null, "#366659", 2);
-    if (end) {
-      poly(
-        [
-          [-35, -48],
-          [-42, -78],
-          [-18, -66],
-          [0, -91],
-          [13, -66],
-          [35, -76],
-          [28, -46],
-        ],
-        gradient(-87, 41, "#fff6b0", "#d9a645"),
-        "#9c5629",
-        2,
-      );
-      oval(-3, -59, 5, 6, "#ff6288");
+    c.restore();
+    if (inhale || face === "relax") {
+      oval(45,-31,3.3,3.3,null,"#b5efff",.9);
+      for (const dx of [-1,1]) {
+        c.beginPath();
+        c.moveTo(51+dx*3,-24);
+        c.lineTo(51-dx*3,-18);
+        path(null,"#d8faff",1);
+      }
+    }
+    if (effort) {
+      c.beginPath();
+      c.moveTo(-49,-43);
+      c.bezierCurveTo(-62,-22,-37,-24,-49,-43);
+      path("#b6efff","#edffff",1);
+      for (const side of [-1,1]) {
+        const ax = side*64, ay = -3 - 3*Math.sin(t*.01);
+        c.beginPath();
+        c.moveTo(ax,ay+21);
+        c.lineTo(ax,ay);
+        c.moveTo(ax-4,ay+6);
+        c.lineTo(ax,ay);
+        c.lineTo(ax+4,ay+6);
+        path(null,"#99f7f7",2);
+      }
+    }
+    if (laugh) {
+      star(-53,-35,9,"#ffe276");
+      star(53,-38,7,"#ffed95");
+      star(58,17,6,"#ffe276");
     }
     c.restore();
   }
@@ -252,7 +285,7 @@ export function draw(c, app, s) {
     glow(0, 118, 150, cyan + "2f");
     for (const radius of [87, 96])
       oval(0, 118, radius, radius, null, cyan + "40", 1.5);
-    peach(0, 118, .98 + .035 * pulse, .12);
+    peach(0, 118, .98 + .035 * pulse, "relax");
     star(-83, 74, 8, gold);
     star(85, 165, 6, cyan);
     txt("选择音乐", 0, 249, 30);
@@ -355,14 +388,11 @@ export function draw(c, app, s) {
       star(j * 74, -48 * j, 7 + tension * 4, col);
       star(j * 86, -33 * j, 3, white);
     }
-    // One continuous breath per group. Beat and score effects stay on the track.
-    const ease = (ms) => (1 - Math.cos(PI * Math.max(0, Math.min(1, ms)))) / 2;
-    const phaseMs = cycle.position;
-    const widen = up ? ease(phaseMs / 350) * (1 - ease((phaseMs - 550) / 320)) : 0;
-    const expression = t < LEAD ? 0 : up
-      ? ease((progress - 0.275) / 0.32)
-      : 1 - ease(phaseMs / 540);
-    peach(0, 1, 1, expression, widen);
+    // Reaction timing only changes the portrait, never the note chart.
+    const face = feedback?.index === 0 && age < .5 ? "laugh"
+      : up ? "effort"
+      : cycle.position < 450 ? "inhale" : "relax";
+    peach(0, 1, 1, face);
     txt(up ? "呼气" : "吸气", -129, -8, 25, col);
     txt("呼 吸", -129, 19, 12, dim);
     txt(up ? "上提" : "放松", 129, -8, 25, col);
@@ -602,7 +632,7 @@ export function draw(c, app, s) {
       star(d * 123, 176, 3, white);
       star(d * 94, 188, 3, accent);
     }
-    peach(-43, 162, 0.87, 0);
+    peach(-43, 162, 0.87, r.groups === groups ? "laugh" : "relax");
     const badge = (radius) =>
       Array.from({ length: 6 }, (_, j) => [
         50 + radius * Math.sin((j * PI) / 3),
