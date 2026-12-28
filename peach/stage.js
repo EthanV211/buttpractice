@@ -413,8 +413,7 @@ export function draw(c, app, s) {
     }
     txt("分数",center,299,14,dim);
     txt(String(shown),center,324,25+7*pulse,flash ? "#ffe59c" : gold,"center",900,cardWidth-8);
-    if (!feed) txt("COMBO " + r.combo, center,348,13,flash ? gold : dim,"center",900,cardWidth-6);
-    else txt("命中 " + r.hits, center,348,12,dim);
+    txt("COMBO " + r.combo, center,348,13,flash ? gold : dim,"center",900,cardWidth-6);
     const right = -center;
     txt("提肛总进度",right,299,14,dim,"center",700,cardWidth-6);
     txt(Math.floor(overall*100)+"%",right,324,24,cyan);
@@ -638,11 +637,11 @@ export function draw(c, app, s) {
       c.restore();
     }
     // The completion timestamp is the only clock for the COMBO burst.
-    const count = feed ? r.hits : r.combo;
+    const count = r.combo;
     if (count >= 3 && feedback?.value && age < 1.25) {
       const elapsed = age;
-      const power = feed ? 0 : Math.min(1,(count-3)/7);
-      const hot = !feed && count >= 8;
+      const power = Math.min(1,(count-3)/7);
+      const hot = count >= 8;
       const pulse = Math.sin(PI * Math.min(1, elapsed / (.38 + .14*power)));
       const x = Math.min(144, band(400, 556) - 32);
       const y = 510 - (7 + 12*power)*pulse;
@@ -650,7 +649,7 @@ export function draw(c, app, s) {
       c.save();
       c.globalAlpha = Math.min(1, (1.25-age)*4);
       glow(x,y-6,32+14*power+10*pulse,color+"40");
-      if (!feed && count >= 5) {
+      if (count >= 5) {
         // Draw the rings and sparks behind the number, toward the top of the lane.
         const u = Math.min(1,elapsed/(.65+.35*power));
         if (u < 1) {
@@ -674,7 +673,7 @@ export function draw(c, app, s) {
       c.rotate(-.12*power*Math.sin(2*PI*elapsed/.52)*pulse);
       txt(String(count),0,-6,size,hot ? "#ae3722" : "#11251e","center",900,56);
       txt(String(count),0,-9,size,hot ? "#fff09e" : color,"center",900,56);
-      txt(feed ? "命中" : "COMBO",0,21,feed ? 16 : 14+2*pulse,hot ? "#ffbb83" : white,"center",900,60);
+      txt("COMBO",0,21,14+2*pulse,hot ? "#ffbb83" : white,"center",900,60);
       if (pulse > 0) {
         star(-23,-28,6*pulse,white);
         star(22,-34,8*pulse,color);

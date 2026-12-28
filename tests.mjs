@@ -216,8 +216,8 @@ for (const item of tracks) {
   assert.ok(labels.includes("PERFECT"));
   pressFeed(195,500);
   feedFrame(400);
-  assert.ok(labels.includes("1000") && labels.includes("命中 1"));
-  assert.ok(!labels.some(s => s.includes("COMBO") || s.includes("按住")));
+  assert.ok(labels.includes("1000") && labels.includes("COMBO 1"));
+  assert.ok(!labels.some(s => s === "COMBO" || s.includes("按住")));
   pressFeed(75,27);
   assert.ok(!labels.includes("选择音乐"));
   onlyMusic();
@@ -234,7 +234,7 @@ feedFrame(500);
 feedEvent("pointerdown");
 feedEvent("pointercancel");
 feedFrame(500);
-assert.ok(labels.includes("命中 0") && !labels.includes("MISS"));
+assert.ok(labels.includes("COMBO 0") && !labels.includes("MISS"));
 feed.cancelPress();
 onlyMusic();
 feedFrame(5000);
@@ -253,20 +253,25 @@ feedFrame(50);
 feedEvent("pointerup");
 feedFrame(0);
 assert.ok(!labels.includes("MISS"));
-assert.ok(labels.includes("命中 0") && labels.includes("0%"));
+assert.ok(labels.includes("COMBO 0") && labels.includes("0%"));
 pressFeed(75,27);
 assert.equal(app.store.track, classic);
 feedFrame(1000 + classic.starts[0]);
 assert.equal(pressFeed(195,628), undefined);
-assert.ok(labels.includes("PERFECT") && labels.includes("命中 1"));
-feedFrame(4000);
-pressFeed(195,628);
-assert.ok(!labels.includes("命中"));
-feedFrame(8000); // One missed note does not reset cumulative Feed hits.
-pressFeed(195,628);
-assert.ok(labels.includes("命中 3") && labels.includes("命中") && !labels.includes("COMBO"));
-feedFrame(1300);
-assert.ok(!labels.includes("命中"));
+assert.ok(labels.includes("PERFECT") && labels.includes("COMBO 1"));
+for (let n=2; n<=8; n++) {
+  feedFrame(4000);
+  assert.ok(!labels.includes("COMBO")); // Landing alone cannot replay the burst.
+  pressFeed(195,628);
+  assert.ok(labels.includes("COMBO "+n));
+  assert.equal(labels.includes("COMBO"), n>=3);
+  if (n === 8) {
+    feedFrame(1300);
+    assert.ok(!labels.includes("COMBO"));
+    feedFrame(3000+1);
+    assert.ok(labels.includes("MISS") && labels.includes("COMBO 0"));
+  }
+}
 feed.unmount();
 
 import { draw, feedNoteBounds } from "./peach/stage.js";

@@ -1,6 +1,6 @@
 import { draw, inside } from "../stage.js";
 import { orbit, tracks } from "../tracks.js";
-import { DURATION, LEAD } from "../rhythm.js";
+import { applyResult, DURATION, LEAD, round } from "../rhythm.js";
 
 const WINDOW = 300;
 const LOOP = LEAD + DURATION;
@@ -22,7 +22,7 @@ export function createScene() {
     start = now;
     t = 0;
     next = 0;
-    r = { track, score: 0, feedback: null, participating: false, hits: 0 };
+    r = { ...round(track), participating: false };
   }
 
   function play() {
@@ -35,12 +35,6 @@ export function createScene() {
         if (music === player) started = false;
       });
     } catch { started = false; }
-  }
-
-  function result(label, index, value) {
-    r.score += value;
-    if (value) r.hits++;
-    r.feedback = { label, index, value, at: t };
   }
 
   function tick(now) {
@@ -58,7 +52,7 @@ export function createScene() {
     const starts = r.track.starts;
     const cutoff = press?.action === "tap" ? press.at : t;
     while (next < starts.length && cutoff > LEAD + starts[next] + WINDOW) {
-      if (r.participating) result("MISS", 3, 0);
+      if (r.participating) applyResult(r, 3, t);
       next++;
     }
   }
@@ -77,11 +71,10 @@ export function createScene() {
     const delta = Math.abs(at - arrival);
     if (delta <= WINDOW) {
       next++;
-      if (delta <= 100) result("PERFECT", 0, 1000);
-      else result("GREAT", 1, 800);
+      applyResult(r, delta <= 100 ? 0 : 1, t);
       app.vibrate();
     } else if (!r.feedback || t - r.feedback.at > 850) {
-      result("MISS", 3, 0);
+      applyResult(r, 3, t);
     }
   }
 

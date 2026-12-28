@@ -33,6 +33,11 @@ export function round(track = classic) {
 function judge(r, index, t) {
   r.next += groupDuration(r.next, r.track);
   r.pending = null;
+  applyResult(r, index, t);
+}
+
+// Count successful chart notes, never tap frequency or gaps between taps.
+export function applyResult(r, index, t) {
   r.counts[index]++;
   r.combo = index === 3 ? 0 : r.combo + 1;
   r.best = Math.max(r.best, r.combo);
