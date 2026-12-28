@@ -301,9 +301,15 @@ for (let n=2; n<=8; n++) {
 }
 feed.unmount();
 
-import { draw, feedNoteBounds, feedSinkDuration } from "./peach/stage.js";
+import { draw, feedNoteBounds, feedSinkDuration, breathMix } from "./peach/stage.js";
 for (const track of tracks) {
   for (const start of track.starts) {
+    const release = 1000+start+track.holds[track.starts.indexOf(start)];
+    const colorAt = dt => breathMix(cycleAt(release+dt,false,track));
+    assert.equal(colorAt(-1),1);
+    assert.equal(colorAt(0),1);
+    assert.ok(colorAt(150) > colorAt(290) && colorAt(290) > colorAt(430));
+    assert.equal(colorAt(580),0);
     const bounds = dt => feedNoteBounds(cycleAt(1000+start+dt,false,track));
     assert.ok(bounds(-1).bottom < 564);
     assert.ok(Math.abs(bounds(-1).top-bounds(0).top)<1);

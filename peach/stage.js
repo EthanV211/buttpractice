@@ -29,6 +29,26 @@ export function feedNoteBounds(cycle) {
   return { top: Math.max(258,tail), bottom: Math.min(564,head) };
 }
 
+const ease = u => (1 - Math.cos(PI * Math.min(1, Math.max(0, u)))) / 2;
+const hex = n => Math.round(n).toString(16).padStart(2,"0");
+function blend(from, to, amount) {
+  if (amount <= 0) return from;
+  if (amount >= 1) return to;
+  let color = "#";
+  for (let i=1; i<7; i+=2) {
+    const a = parseInt(from.slice(i,i+2),16);
+    color += hex(a + (parseInt(to.slice(i,i+2),16)-a)*amount);
+  }
+  return color;
+}
+
+// Only the artwork interpolates. Prompts and scoring stay on the chart clock.
+export function breathMix(cycle) {
+  if (cycle.lead) return 0;
+  const transition = ease(cycle.position / Math.min(cycle.up ? 310 : 580, cycle.duration*.45));
+  return cycle.up ? transition : 1-transition;
+}
+
 export function draw(c, app, s) {
   const { t, r, mode } = s,
     feed = mode === "feed",
@@ -38,7 +58,8 @@ export function draw(c, app, s) {
   const cycle = cycleAt(t, false, track),
     { up, progress, tension } = cycle,
     f = progress,
-    col = up ? apricot : cyan;
+    warmth = breathMix(cycle),
+    col = blend(cyan,apricot,warmth);
   const held = r.held;
   const feedback = r.feedback,
     age = feedback ? (t - feedback.at) / 1000 : 2,
@@ -168,27 +189,25 @@ export function draw(c, app, s) {
   c.lineCap = "round";
   c.lineJoin = "round";
   glow(150, 25, 205, "#e8916b23");
-  glow(0, 380, 264, col + (up ? "2c" : "1d"));
-  function peach(x, y, z, effort = false) {
-    const laugh = !effort, ink = "#4a1530";
-    const active = !end && mode !== "pick" && t >= LEAD;
-    // Keep the scale continuous at both edges, including the shortest holds.
-    const ease = u => (1 - Math.cos(PI * Math.min(1, Math.max(0, u)))) / 2;
+  glow(0, 380, 264, col + hex(29+15*warmth));
+  function peach(x, y, z) {
+    const active = !end && mode !== "pick" && !cycle.lead;
+    const effort = active ? warmth : 0, smile = 1-effort, ink = "#4a1530";
     const attack = Math.min(300, cycle.duration * .32);
-    const rebound = Math.min(600, cycle.duration * .78);
-    const pull = !active ? 0 : effort
+    const rebound = Math.min(820, cycle.duration * .65);
+    const pull = !active ? 0 : up
       ? ease((cycle.position - attack) / (cycle.duration - attack))
       : 1 - ease(cycle.position / rebound);
-    const pop = !active ? 0 : effort
+    const pop = !active ? 0 : up
       ? .085 * ease(cycle.position / attack) * (1 - pull)
-      : .045 * Math.sin(PI * Math.min(1, cycle.position / rebound)) ** 2;
+      : .018 * Math.sin(PI * Math.min(1, cycle.position / rebound)) ** 2;
     const scale = z * 1.08 * (1 + pop - .11 * pull);
     c.save();
     c.translate(x, y + (end ? 0 : 5 - 7 * pull));
     c.scale(scale * (1 - .12 * pull), scale);
     // The two lobes share a continuous silhouette, with only a short crease at each end.
     const w = 59 - 4 * pull;
-    if (laugh) glow(0, 0, 74, "#ffc45480");
+    if (smile) glow(0, 0, 74, "#ffc454"+hex(128*smile));
     c.beginPath();
     c.moveTo(0, -34);
     c.bezierCurveTo(-12,-48,-39,-47,-51,-26);
@@ -199,7 +218,7 @@ export function draw(c, app, s) {
     c.bezierCurveTo(39,-47,12,-48,0,-34);
     c.closePath();
     path(gradient(-44,89,"#f7b0cc","#f999bb","#e5719c"),
-      laugh ? "#ffe579" : "#f6b3ce", laugh ? 1.8 : 1);
+      blend("#f6b3ce","#ffe579",smile), 1+.8*smile);
     c.save();
     for (const side of [-1,1]) {
       const shine = c.createRadialGradient(side*27,-23,0,side*27,-23,46);
@@ -232,19 +251,25 @@ export function draw(c, app, s) {
     path(null,"#dbffe6",1.3);
 
     c.save();
-    if (effort && cycle.remaining < .2) c.translate(Math.sin(t*.095)*1.3,0);
     for (const d of [-1,1]) {
       c.save();
       c.scale(d,1);
       oval(37,2,15,8,"#9e365a56");
       if (effort) {
+        c.globalAlpha = effort;
         c.beginPath();
         c.moveTo(17,-15);
         c.lineTo(39,-21);
         path(null,ink,3.5);
+        c.globalAlpha = 1;
       }
+      // Ease the two expression silhouettes through a brief blink.
+      const blink = 1-.85*Math.sin(PI*effort)**2;
+      c.translate(0,-5);
+      c.scale(1,blink);
+      c.translate(0,5);
       c.beginPath();
-      if (laugh) {
+      if (smile >= .5) {
         c.moveTo(19,-1);
         c.bezierCurveTo(21,-12,33,-12,35,-1);
       } else {
@@ -252,25 +277,25 @@ export function draw(c, app, s) {
         c.lineTo(18,-5);
         c.lineTo(33,1);
       }
-      path(null,ink,laugh ? 4.4 : 5);
+      path(null,ink,(5-.6*smile)/Math.sqrt(blink));
       c.restore();
     }
-    if (laugh) {
-      c.beginPath();
-      c.moveTo(-11,7);
-      c.lineTo(11,7);
-      c.bezierCurveTo(10,24,-10,24,-11,7);
+    const open = ease((smile-.28)/.72);
+    const wave = 1-ease(smile/.42);
+    const lip = 11-4*open;
+    c.beginPath();
+    c.moveTo(-11,lip);
+    c.bezierCurveTo(-3,lip-8*wave,-1,lip+7*wave,11,lip-wave);
+    if (open) {
+      c.bezierCurveTo(10,lip+17*open,-10,lip+17*open,-11,lip);
       path("#691c40",ink,2.5);
-      rect(-8.5,8,17,3.6,1,"#fff8f2");
-      oval(0,17,5.8,2.5,"#ff90ad");
-    } else {
-      c.beginPath();
-      c.moveTo(-10,11);
-      c.bezierCurveTo(-3,3,-1,18,10,10);
-      path(null,ink,3);
-    }
+      c.globalAlpha = open;
+      rect(-8.5,lip+open,17,3.6*open,open,"#fff8f2");
+      oval(0,lip+10*open,5.8,2.5*open,"#ff90ad");
+    } else path(null,ink,3);
     c.restore();
     if (effort) {
+      c.globalAlpha = effort;
       c.beginPath();
       c.moveTo(-49,-43);
       c.bezierCurveTo(-62,-22,-37,-24,-49,-43);
@@ -286,7 +311,8 @@ export function draw(c, app, s) {
         path(null,"#99f7f7",2);
       }
     }
-    if (laugh) {
+    if (smile) {
+      c.globalAlpha = smile;
       star(-53,-35,9,"#ffe276");
       star(53,-38,7,"#ffed95");
       star(58,17,6,"#ffe276");
@@ -377,12 +403,15 @@ export function draw(c, app, s) {
     c.save();
     c.translate(0, 158);
     c.scale(scale, scale);
-    glow(0, 0, 127, (perfect ? gold : col) + "36");
+    const ring = blend(col, gold, perfect ? Math.sin(PI*age/.72)**2 : 0);
+    glow(0, 0, 127, ring + "36");
+    const previous = cycle.lead ? 0 : up ? 1-warmth : warmth;
+    if (previous) oval(0,0,84,84,null,col+hex(previous*255),5);
     for (let j of [79, 84, 91])
       oval(0, 0, j, j, null, col + "35", j === 84 ? 2 : 1);
     c.beginPath();
     c.arc(0, 0, 84, -PI / 2, 2 * PI * progress - PI / 2);
-    path(null, perfect ? gold : col, 5);
+    path(null, ring, 5);
     oval(
       Math.sin(2 * PI * progress) * 84,
       -Math.cos(2 * PI * progress) * 84,
@@ -394,7 +423,7 @@ export function draw(c, app, s) {
       star(j * 74, -48 * j, 7 + tension * 4, col);
       star(j * 86, -33 * j, 3, white);
     }
-    peach(0, 1, 1, up);
+    peach(0, 1, 1);
     txt(up ? "呼气" : "吸气", -129, -8, 25, col);
     txt("呼 吸", -129, 19, 12, dim);
     txt(up ? "上提" : "放松", 129, -8, 25, col);
@@ -491,12 +520,14 @@ export function draw(c, app, s) {
       note(bottom - length, bottom, "#e7ab80", "夹住");
     }
     // Light the whole contact bar while the apricot note is being consumed.
-    if (up) {
-      const hit = Math.max(0, 1 - f / 0.29) ** 2;
-      const power = 0.72 + hit * 0.28 + 0.06 * Math.sin(f * PI * 4);
+    if (up || warmth > 0) {
+      const rail = up ? 1 : warmth;
+      const phase = up ? f : 1 + cycle.position / 2000;
+      const hit = Math.max(0, 1 - phase / 0.29) ** 2;
+      const power = 0.72 + hit * 0.28 + 0.06 * Math.sin(phase * PI * 4);
       c.save();
       c.translate(0, 564);
-      c.globalAlpha = power;
+      c.globalAlpha = power * rail;
       const height = 42 + hit * 34;
       const wash = gradient(
         -height,
@@ -514,9 +545,9 @@ export function draw(c, app, s) {
       }
       for (let j = 0; j < 23; j++) {
         const x = (j - 11) * 11;
-        const q = (f * 1.9 + j * 0.618) % 1;
+        const q = (phase * 1.9 + j * 0.618) % 1;
         const h = (15 + q * 38) * (1 + hit);
-        c.globalAlpha = (1 - q) * 0.85;
+        c.globalAlpha = (1 - q) * 0.85 * rail;
         poly(
           [
             [x - 2, 0],
@@ -527,7 +558,7 @@ export function draw(c, app, s) {
         );
         oval(x * 1.06, -h, 1.6, 2.5, "#fff2e3");
       }
-      c.globalAlpha = 1;
+      c.globalAlpha = rail;
       for (const [radius, color] of [
         [16, "#e8916b34"],
         [12, "#f2a68292"],
@@ -539,10 +570,14 @@ export function draw(c, app, s) {
         rect(-125 - h, -h, 250 + 2 * h, h * 2, h, color);
       }
       c.restore();
-    } else {
+    }
+    if (!up) {
+      c.save();
+      c.globalAlpha = 1-warmth;
       glow(0, 563, 133, cyan + "38");
       rect(-129, 559, 258, 11, 6, cyan);
       rect(-125, 561, 250, 4, 2, white);
+      c.restore();
     }
     // Contact is the beginning of the hold, independent of the later score.
     if (up && f < 0.29) {
