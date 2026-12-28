@@ -118,6 +118,7 @@ console.log("Partial hold returns left without a right endpoint cue OK");
 
 assert.deepEqual(tracks.map(t => t.id), ["orbit", "breeze", "cloud", "candy", "rush"]);
 for (const track of tracks.slice(2)) {
+  assert.ok(track.starts.slice(1).some((start, i) => start - track.starts[i] - track.holds[i] <= 1500));
   const short = track.holds.filter(ms => ms < 1000).length;
   assert.ok(short >= track.holds.length * .4 && short <= track.holds.length * .6);
   assert.ok(Math.min(...track.holds) >= 450 && Math.max(...track.holds) >= 1800);
@@ -131,15 +132,16 @@ for (const track of tracks) {
     const period = (track.starts[i+1] ?? DURATION) - track.starts[i];
     assert.ok(duration > 0 && duration < period);
     const gap = period - duration;
-    assert.ok(gap >= 1800, track.name + " #" + (i + 1) + " gap " + gap + "ms");
+    const minGap = !track.period && duration < 1000 ? 1350 : 1800;
+    assert.ok(gap >= minGap, track.name + " #" + (i + 1) + " gap " + gap + "ms");
     // The incoming note must be visible throughout the reaction window.
     if (i + 1 < track.holds.length) {
       const next = at + period;
-      const preview = cycleAt(next - 1800, false, track);
+      const preview = cycleAt(next - minGap, false, track);
       assert.equal(preview.up, false);
       assert.notEqual(preview.approach, null);
       assert.equal(preview.noteMs, track.holds[i + 1]);
-      assert.equal(preview.remaining, 1.8);
+      assert.equal(preview.remaining, minGap / 1000);
     }
     assert.equal(cycleAt(at - 1, false, track).noteMs, duration);
     assert.equal(cycleAt(at, false, track).duration, duration);
