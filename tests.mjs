@@ -116,7 +116,7 @@ assert.equal(moveFill(partial, 2200), "left");
 assert.equal(moveFill(partial, 3500), null);
 console.log("Partial hold returns left without a right endpoint cue OK");
 
-assert.deepEqual(tracks.map(t => t.id), ["orbit", "breeze", "cloud", "candy", "rush"]);
+assert.deepEqual(tracks.map(t => t.id), ["orbit", "breeze", "wind", "candy", "rush"]);
 for (const track of tracks.slice(2)) {
   assert.ok(track.starts.slice(1).some((start, i) => start - track.starts[i] - track.holds[i] <= 1500));
   const short = track.holds.filter(ms => ms < 1000).length;
