@@ -217,7 +217,7 @@ for (const item of tracks) {
   pressFeed(195,500);
   feedFrame(400);
   assert.ok(labels.includes("1000") && labels.includes("命中 1"));
-  assert.ok(!labels.some(s => s.includes("连击") || s.includes("按住")));
+  assert.ok(!labels.some(s => s.includes("COMBO") || s.includes("按住")));
   pressFeed(75,27);
   assert.ok(!labels.includes("选择音乐"));
   onlyMusic();
@@ -264,7 +264,7 @@ pressFeed(195,628);
 assert.ok(!labels.includes("命中"));
 feedFrame(8000); // One missed note does not reset cumulative Feed hits.
 pressFeed(195,628);
-assert.ok(labels.includes("命中 3") && labels.includes("命中") && !labels.includes("连击"));
+assert.ok(labels.includes("命中 3") && labels.includes("命中") && !labels.includes("COMBO"));
 feedFrame(1300);
 assert.ok(!labels.includes("命中"));
 feed.unmount();
@@ -275,17 +275,18 @@ function showStreak(t) {
   advance(streak,t);
   labels.length = 0;
   draw(ctx,app,{mode:"play",r:streak,t});
-  return labels.includes("连击");
+  return labels.includes("COMBO");
 }
-for (let n=0; n<5; n++) {
+for (let n=0; n<8; n++) {
   const at = 1000 + 4000*n;
   edge(streak,at,true);
   assert.equal(showStreak(at), n>=3);
   assert.equal(showStreak(at+2000), n>=2);
   edge(streak,at+2000,false);
+  assert.equal(showStreak(at+2200), n>=2);
 }
-assert.equal(showStreak(23000),false);
-assert.equal(streak.best,5);
+assert.equal(showStreak(35000),false);
+assert.equal(streak.best,8);
 onlyMusic();
 console.log("Feed single tap, input cancellation, scoring, loop, music and handoff OK");
 const scene = createScene();

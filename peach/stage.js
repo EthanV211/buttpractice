@@ -401,7 +401,7 @@ export function draw(c, app, s) {
     }
     txt("分数",center,299,14,dim);
     txt(String(shown),center,324,25+7*pulse,flash ? "#ffe59c" : gold,"center",900,cardWidth-8);
-    if (!feed) txt("连击 " + r.combo, center,348,14,flash ? gold : dim);
+    if (!feed) txt("COMBO " + r.combo, center,348,13,flash ? gold : dim,"center",900,cardWidth-6);
     else txt("命中 " + r.hits, center,348,12,dim);
     const right = -center;
     txt("提肛总进度",right,299,14,dim,"center",700,cardWidth-6);
@@ -632,20 +632,43 @@ export function draw(c, app, s) {
     const count = feed ? r.hits : r.combo;
     if (count >= 3 && (!feed || (feedback?.value && age < 1.25))) {
       const elapsed = !feed && up ? cycle.position / 1000 : age;
-      const pulse = Math.sin(PI * Math.min(1, elapsed / .38));
-      const x = Math.min(149, band(455, 553) - 25);
-      const y = 510 - 7 * pulse;
-      const color = count >= 5 ? "#ffe486" : cyan;
+      const power = feed ? 0 : Math.min(1,(count-3)/7);
+      const hot = !feed && count >= 8;
+      const pulse = Math.sin(PI * Math.min(1, elapsed / (.38 + .14*power)));
+      const x = Math.min(144, band(400, 556) - 32);
+      const y = 510 - (7 + 12*power)*pulse;
+      const color = hot ? "#ff9666" : count >= 5 ? "#ffe486" : cyan;
       c.save();
       if (feed) c.globalAlpha = Math.min(1, (1.25-age)*4);
-      glow(x,y,32+8*pulse,color+"32");
-      const size = 36 + 8*pulse;
-      txt(String(count),x,y-6,size,"#11251e","center",900,46);
-      txt(String(count),x,y-8,size,color,"center",900,46);
-      txt(feed ? "命中" : "连击",x,y+19,16,white);
+      glow(x,y-6,32+14*power+10*pulse,color+"40");
+      if (!feed && count >= 5) {
+        // Draw the rings and sparks behind the number, toward the top of the lane.
+        const u = Math.min(1,elapsed/(.65+.35*power));
+        if (u < 1) {
+          c.save();
+          c.globalAlpha = 1-u;
+          for (let i=0; i<(hot ? 2 : 1); i++) {
+            const wave = u-i*.16;
+            if (wave >= 0) oval(x,y-9,18+wave*24,18+wave*42,null,i ? white : color,2.5-2*wave);
+          }
+          for (let i=0; i<count+2; i++) {
+            const speed = .6 + (i*7%11)/25;
+            const dx = Math.sin(i*2.4)*(10+22*u);
+            const dy = 14+speed*(42+49*power)*(1-(1-u)**2);
+            star(x+dx,y-dy,(2+i%3)*(1+power),i%2 ? color : white);
+          }
+          c.restore();
+        }
+      }
+      const size = 36 + 6*power + (8+12*power)*pulse;
+      c.translate(x,y);
+      c.rotate(-.12*power*Math.sin(2*PI*elapsed/.52)*pulse);
+      txt(String(count),0,-6,size,hot ? "#ae3722" : "#11251e","center",900,56);
+      txt(String(count),0,-9,size,hot ? "#fff09e" : color,"center",900,56);
+      txt(feed ? "命中" : "COMBO",0,21,feed ? 16 : 14+2*pulse,hot ? "#ffbb83" : white,"center",900,60);
       if (pulse > 0) {
-        star(x-19,y-28,6*pulse,white);
-        star(x+18,y-34,8*pulse,color);
+        star(-23,-28,6*pulse,white);
+        star(22,-34,8*pulse,color);
       }
       c.restore();
     }
@@ -676,7 +699,7 @@ export function draw(c, app, s) {
     txt(invite, 0, 298, 15, accent, "center", 600, w * 2 - 18);
     [
       ["PERFECT", r.counts[0]],
-      ["最大连击", r.best],
+      ["MAX COMBO", r.best],
       ["操作准确率", (score / (groups * 10)).toFixed(1) + "%"],
       ["完成组数", r.groups + " / " + groups],
     ].forEach(([label, v], j) => {
