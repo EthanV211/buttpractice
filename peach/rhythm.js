@@ -96,7 +96,7 @@ export function grade(r) {
   const target = next ? Math.ceil(next[0] * max / 10000) * 100 : max;
   const hint = next ? "再得 " + (target-r.score) + " 分，解锁" + next[2]
     : r.score === max ? "全程完美，谁来挑战我的满分？" : "已达最高段位，下一站全程完美！";
-  return { level:index+1, title, item, line, accuracy, hint,
+  return { level:index+1, title, item, line, accuracy, hint, nextItem: next?.[2],
     headline: r.score ? "我能夹住" + item + "，你呢？" : "先送我一对樱桃热热身！" };
 }
 

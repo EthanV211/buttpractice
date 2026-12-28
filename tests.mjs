@@ -171,6 +171,7 @@ globalThis.Audio = class {
 let clock = 0;
 globalThis.performance = { now: () => clock };
 const labels = [];
+const highlighted = [];
 let tapStyle;
 const noop = () => {};
 const gradient = () => ({ addColorStop: noop });
@@ -181,6 +182,7 @@ const ctx = new Proxy({
   createRadialGradient: gradient,
   fillText(text, x, y) {
     labels.push(text);
+    if (this.fillStyle === "#ffdb58") highlighted.push(text);
     if (text === "轻点夹住") tapStyle = [y, this.fillStyle];
   },
 }, { get: (obj, key) => obj[key] ?? noop });
@@ -306,6 +308,14 @@ for (const track of tracks) {
     assert.ok(bounds(0).top < bounds(100).top && bounds(100).top < bounds(200).top);
     assert.equal(bounds(600),null);
   }
+}
+for (const min of tiers) {
+  const result = round(tracks[0]);
+  result.score = min * 100;
+  const {item,nextItem} = grade(result);
+  highlighted.length = 0;
+  draw(ctx,app,{mode:"end",r:result,t:37000});
+  assert.deepEqual(highlighted, nextItem ? [item,nextItem] : [item]);
 }
 const streak = round(classic);
 function showStreak(t) {

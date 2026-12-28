@@ -114,6 +114,7 @@ export function draw(c, app, s) {
     align = "center",
     weight = 800,
     max = 380,
+    highlight,
   ) {
     c.fillStyle = color;
     c.textAlign = align;
@@ -122,6 +123,20 @@ export function draw(c, app, s) {
     c.font = font(size);
     const width = c.measureText(String(v)).width;
     if (width > max) c.font = font((size * max) / width);
+    if (highlight && align === "center" && v.includes(highlight)) {
+      const i = v.indexOf(highlight);
+      const before = v.slice(0, i), after = v.slice(i + highlight.length);
+      const left = x - c.measureText(v).width / 2;
+      const start = left + c.measureText(before).width;
+      c.textAlign = "left";
+      c.fillText(before, left, y);
+      c.fillStyle = "#ffdb58";
+      c.fillText(highlight, start, y);
+      c.fillStyle = color;
+      if (after) c.fillText(after, start + c.measureText(highlight).width, y);
+      c.textAlign = align;
+      return;
+    }
     c.fillText(String(v), x, y);
   }
   function star(x, y, a, color) {
@@ -713,7 +728,7 @@ export function draw(c, app, s) {
     rect(-34,279,68,23,12,"#f0c86e0a","#f6d9a5",1.6);
     txt("LV."+result.level,0,291,16,"#ffe3b5");
     txt(result.title,0,329,36,white,"center",900,2*w-30);
-    txt(result.headline,0,366,21,cyan,"center",800,2*w-24);
+    txt(result.headline,0,366,21,cyan,"center",800,2*w-24,result.item);
     txt(result.line,0,393,15,"#ccdbd6","center",600,2*w-24);
     const cardW = w-21;
     [
@@ -727,7 +742,7 @@ export function draw(c, app, s) {
       txt(label,x,y-14,13,dim,"center",700,cardW-10);
       txt(value,x,y+10,26,color,"center",900,cardW-10);
     });
-    txt(result.hint,0,555,14,result.level===10 ? gold : white,"center",700,2*w-20);
+    txt(result.hint,0,555,14,result.level===10 ? gold : white,"center",700,2*w-20,result.nextItem);
   }
   const playing = !feed && !end && !paused;
   const touching = feed && s.tapDownAt != null;
