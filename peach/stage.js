@@ -14,16 +14,17 @@ export const inside = (p, b) =>
   p.y >= b.y &&
   p.y <= b.y + b.height;
 export function draw(c, app, s) {
-  const { t, demo, r, mode } = s,
+  const { t, r, mode } = s,
+    feed = mode === "feed",
     end = mode === "end",
     paused = mode === "pause";
   const track = r?.track ?? s.track ?? orbit, groups = track.holds.length;
-  const cycle = cycleAt(t, demo, track),
+  const cycle = cycleAt(t, false, track),
     { up, progress, tension } = cycle,
     f = progress,
     col = up ? apricot : cyan;
-  const held = demo ? up : r.held;
-  const feedback = demo ? null : r.feedback,
+  const held = r.held;
+  const feedback = r.feedback,
     age = feedback ? (t - feedback.at) / 1000 : 2,
     burst = age < (feedback?.index === 0 ? .72 : .4),
     perfect = burst && feedback.index === 0;
@@ -293,8 +294,8 @@ export function draw(c, app, s) {
     return areas;
   }
   const margin = band(0, 58);
-  const score = demo ? 0 : r.score;
-  const overall = demo ? 0 : Math.min(1, cycle.elapsed / DURATION);
+  const score = r.score;
+  const overall = Math.min(1, cycle.elapsed / DURATION);
   const menuX = -margin, menuW = Math.min(164, margin * 1.03);
   if (!end) {
     areas.music = {x: cx+menuX*k, y: top, width: menuW*k, height: 55*k};
@@ -313,10 +314,12 @@ export function draw(c, app, s) {
     oval(0,0,2.5,2.5,"#172a27");
     star(0,-14,3,white);
     c.restore();
-    txt(track.name, menuX+51, 27, 17, white, "left", 800, menuW-76);
+    txt(track.name, menuX+51, feed ? 16 : 27, 17, white, "left", 800, menuW-76);
+    if (feed) txt("点击换歌",menuX+51,36,12,cyan,"left",600,menuW-76);
     const x = menuX+menuW-15, dy = s.open ? -4 : 4;
-    poly([[x-5,26-dy/2],[x+5,26-dy/2],[x,26+dy]], cyan);
-    const right = margin - (demo ? 0 : ps+6);
+    if (feed) poly([[x-5,20],[x+3,26],[x-5,32]],cyan);
+    else poly([[x-5,26-dy/2],[x+5,26-dy/2],[x,26+dy]], cyan);
+    const right = margin - (feed ? 0 : ps+6);
     const space = margin+right-menuW-8;
     txt("不如提肛", right, 16, 22, white, "right", 900, space);
     txt(track.bpm + " BPM  /  36 秒", right, 41, 12, dim, "right", 600, space);
@@ -326,7 +329,7 @@ export function draw(c, app, s) {
     txt("总分", margin, 10, 13, dim, "right");
     txt(String(score), margin, 36, 26, gold, "right");
   }
-  if (!demo && !end) {
+  if (!feed && !end) {
     const x = margin - ps / 2;
     oval(x, ps / 2, 18, 18, "#ffffff14", "#ffffff42");
     if (paused)
@@ -398,8 +401,8 @@ export function draw(c, app, s) {
     }
     txt("分数",center,299,14,dim);
     txt(String(shown),center,324,25+7*pulse,flash ? "#ffe59c" : gold,"center",900,cardWidth-8);
-    if (!demo) txt("连击 " + r.combo, center,348,12,flash ? gold : dim);
-    else star(center,347,5,gold);
+    if (!feed) txt("连击 " + r.combo, center,348,12,flash ? gold : dim);
+    else txt("命中 " + r.hits, center,348,12,dim);
     const right = -center;
     txt("提肛总进度",right,299,14,dim,"center",700,cardWidth-6);
     txt(Math.floor(overall*100)+"%",right,324,24,cyan);
@@ -454,7 +457,12 @@ export function draw(c, app, s) {
         );
     }
     const length = Math.max(60, 280 * cycle.noteMs / Math.max(...track.holds, 2800));
-    if (up) note(564 - length * (1 - f), 564, "#e7ab80", "夹住");
+    if (feed) {
+      // One compact note per tap. The sustained bars belong to detail only.
+      const y = up ? 564 : 270 + 294 * (cycle.approach ?? 0);
+      if (cycle.approach !== null || (up && cycle.position <= 300))
+        note(y - 55, y, "#e7ab80", "点一下");
+    } else if (up) note(564 - length * (1 - f), 564, "#e7ab80", "夹住");
     else if (cycle.approach !== null) {
       const bottom = 270 + 294 * cycle.approach;
       note(bottom - length, bottom, "#e7ab80", "夹住");
@@ -672,11 +680,9 @@ export function draw(c, app, s) {
     txt("个人最佳  " + s.record, -w + 14, 560, 14, gold, "left");
     txt("36 秒  ·  " + groups + " 组", w - 14, 560, 13, dim, "right");
   }
-  const playing = !demo && !end && !paused;
-  const pushed = s.pressed || (playing && held);
-  const since = demo
-    ? (s.pressAge ?? 1000)
-    : playing
+  const playing = !feed && !end && !paused;
+  const pushed = playing && held;
+  const since = playing
       ? t - (r.pressAt ?? -1000)
       : 1000;
   const wave = Math.min(1, Math.max(0, since / 470));
@@ -689,8 +695,8 @@ export function draw(c, app, s) {
   const fill = playing ? r.fill : 0;
   const base = warm ? "#8a4226" : "#2b594f";
   const surface = ["#5da38d", "#468673", "#306b58"];
-  const label = demo
-    ? "开始挑战"
+  const label = feed
+    ? "进入长按挑战"
     : end
       ? "选曲再来"
       : paused
@@ -835,8 +841,8 @@ export function draw(c, app, s) {
   txt(
     end
       ? "截图留纪念"
-      : demo
-        ? "音符触线时按住  ·  消失后放松"
+      : feed
+        ? "音符触线时，轻点屏幕一次"
         : "呼气上提  ·  吸气放松  ·  别憋气",
     0,
     682,
@@ -853,7 +859,7 @@ export function draw(c, app, s) {
     const width = Math.min(268, band(56, 57 + menuHeight)*2);
     const box = (left, y, w, h) => ({x:cx+left*k,y:top+y*k,width:w*k,height:h*k});
     rect(x, 57, width, menuHeight, 18, "#122c28", "#508878");
-    txt(demo ? "选择音乐" : "切换曲目将重新开始", x+16, 78, 14, dim, "left");
+    txt("切换曲目将重新开始", x+16, 78, 14, dim, "left");
     areas.menu = tracks.map((item, i) => {
       const y = 96 + i*56, active = item === track, playing = s.listening === item;
       if (active) rect(x+6, y, width-12, 54, 12, "#255046");

@@ -58,7 +58,7 @@ export function createScene() {
     try {
       record = Number(localStorage.getItem(track.record)) || 0;
     } catch {}
-    music = new Audio("detail/assets/" + track.id + ".mp3");
+    music = new Audio("assets/" + track.id + ".mp3");
     music.volume = 0.68;
     cue = new Audio("detail/assets/" + track.cue + ".mp3");
     cue.volume = cueLevel;

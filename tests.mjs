@@ -197,31 +197,69 @@ function pressFeed(x, y) {
   feed.render(ctx);
   return action;
 }
-for (const [i, item] of tracks.entries()) {
-  pressFeed(75, 27);
-  assert.ok(labels.includes(item.name));
-  pressFeed(244, 123 + 56*i);
-  assert.equal([...playing][0].path, "assets/"+item.id+"-preview.mp3");
-  pressFeed(90, 123 + 56*i);
-  assert.equal(app.store.track, item);
-  assert.equal(playing.size, 0);
+function feedFrame(ms) {
+  clock += ms;
+  feed.update();
+  labels.length = 0;
+  feed.render(ctx);
 }
-pressFeed(75, 27);
-assert.ok(labels.includes("选择音乐"));
-pressFeed(244, 123);
-assert.equal([...playing][0].path, "assets/orbit-preview.mp3");
-pressFeed(244, 179);
-assert.equal(playing.size, 1);
-assert.equal([...playing][0].path, "assets/breeze-preview.mp3");
-assert.equal(pressFeed(195,628), undefined);
-assert.equal(playing.size,0);
-assert.ok(!labels.includes("选择音乐"));
-pressFeed(75, 27);
-pressFeed(90, 179);
+function feedEvent(type, x=195, y=500) {
+  return feed.onPointer(type, {x,y}, {pointerId:1});
+}
+assert.ok(labels.includes("点击换歌") && labels.includes("进入长按挑战  ›"));
+for (const item of tracks) {
+  assert.equal(app.store.track, item);
+  feedFrame(1000 + item.starts[0]);
+  onlyMusic(item.id);
+  assert.ok(labels.includes("点一下"));
+  assert.equal(pressFeed(195,500), undefined);
+  assert.ok(labels.includes("PERFECT"));
+  pressFeed(195,500);
+  feedFrame(400);
+  assert.ok(labels.includes("1000") && labels.includes("命中 1"));
+  assert.ok(!labels.some(s => s.includes("连击") || s.includes("按住")));
+  pressFeed(75,27);
+  assert.ok(!labels.includes("选择音乐"));
+  onlyMusic();
+}
+assert.equal(app.store.track, tracks[0]);
+feedEvent("pointerdown",75,27);
+feedFrame(500);
+feedEvent("pointerup",75,27);
+assert.equal(app.store.track, tracks[0]);
+feedEvent("pointerdown",195,628);
+feedEvent("pointermove",195,580);
+assert.equal(feedEvent("pointerup",195,628), undefined);
+feedFrame(500);
+feedEvent("pointerdown");
+feedEvent("pointercancel");
+feedFrame(500);
+assert.ok(labels.includes("命中 0") && !labels.includes("MISS"));
+feed.cancelPress();
+onlyMusic();
+feedFrame(5000);
+onlyMusic("orbit");
+feedFrame(3350); // Second note +250ms, released after the window.
+feedEvent("pointerdown");
+feedFrame(100);
+feedEvent("pointerup");
+feedFrame(0);
+assert.ok(labels.includes("GREAT"));
+feedFrame(3600);
+assert.ok(labels.includes("MISS") && labels.includes("800"));
+feedFrame(36950-8550);
+feedEvent("pointerdown");
+feedFrame(50);
+feedEvent("pointerup");
+feedFrame(0);
+assert.ok(!labels.includes("MISS"));
+assert.ok(labels.includes("命中 0") && labels.includes("0%"));
+pressFeed(75,27);
 assert.equal(app.store.track, classic);
-assert.ok(!labels.includes("选择音乐"));
 assert.equal(pressFeed(195,628), "enter-detail");
 feed.unmount();
+onlyMusic();
+console.log("Feed single tap, input cancellation, scoring, loop, music and handoff OK");
 const scene = createScene();
 scene.mount(app);
 function frame(ms = 0) {
@@ -236,7 +274,7 @@ function tap(y, x = 195) {
   frame();
 }
 function onlyMusic(id) {
-  assert.deepEqual([...playing].map(a => a.path), id ? ["detail/assets/"+id+".mp3"] : []);
+  assert.deepEqual([...playing].map(a => a.path), id ? ["assets/"+id+".mp3"] : []);
 }
 frame(1000);
 onlyMusic("breeze");
