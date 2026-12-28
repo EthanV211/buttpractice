@@ -13,6 +13,18 @@ export const inside = (p, b) =>
   p.x <= b.x + b.width &&
   p.y >= b.y &&
   p.y <= b.y + b.height;
+// The Feed note continues behind the rail after landing. Clip its visible
+// geometry directly because some hosts ignore Canvas clip().
+export function feedNoteBounds(cycle) {
+  if (!cycle.up && cycle.approach === null) return null;
+  const a = cycle.up ? 1 : cycle.approach;
+  const head = cycle.up ? 564 + cycle.position * .27 : 270 + 294 * a * (.6 + .4*a);
+  const height = (46 + cycle.noteMs * .047) * (.55 + .45*a);
+  const tail = head - height;
+  if (tail >= 564) return null;
+  return { top: Math.max(258,tail), bottom: Math.min(564,head) };
+}
+
 export function draw(c, app, s) {
   const { t, r, mode } = s,
     feed = mode === "feed",
@@ -458,10 +470,8 @@ export function draw(c, app, s) {
     }
     const length = Math.max(60, 280 * cycle.noteMs / Math.max(...track.holds, 2800));
     if (feed) {
-      // One compact note per tap. The sustained bars belong to detail only.
-      const y = up ? 564 : 270 + 294 * (cycle.approach ?? 0);
-      if (cycle.approach !== null || (up && cycle.position <= 300))
-        note(y - 55, y, "#e7ab80", "点一下");
+      const bounds = feedNoteBounds(cycle);
+      if (bounds) note(bounds.top, bounds.bottom, "#e7ab80", "点一下");
     } else if (up) note(564 - length * (1 - f), 564, "#e7ab80", "夹住");
     else if (cycle.approach !== null) {
       const bottom = 270 + 294 * cycle.approach;
@@ -627,11 +637,10 @@ export function draw(c, app, s) {
       if (feedback.value) txt("+" + feedback.value, 0, 505 - age * 64, 20);
       c.restore();
     }
-    // A hold earns its combo only at completion. Pulse the earned count
-    // again at the next landing, without crediting the new hold early.
+    // The completion timestamp is the only clock for the COMBO burst.
     const count = feed ? r.hits : r.combo;
-    if (count >= 3 && (!feed || (feedback?.value && age < 1.25))) {
-      const elapsed = !feed && up ? cycle.position / 1000 : age;
+    if (count >= 3 && feedback?.value && age < 1.25) {
+      const elapsed = age;
       const power = feed ? 0 : Math.min(1,(count-3)/7);
       const hot = !feed && count >= 8;
       const pulse = Math.sin(PI * Math.min(1, elapsed / (.38 + .14*power)));
@@ -639,7 +648,7 @@ export function draw(c, app, s) {
       const y = 510 - (7 + 12*power)*pulse;
       const color = hot ? "#ff9666" : count >= 5 ? "#ffe486" : cyan;
       c.save();
-      if (feed) c.globalAlpha = Math.min(1, (1.25-age)*4);
+      c.globalAlpha = Math.min(1, (1.25-age)*4);
       glow(x,y-6,32+14*power+10*pulse,color+"40");
       if (!feed && count >= 5) {
         // Draw the rings and sparks behind the number, toward the top of the lane.

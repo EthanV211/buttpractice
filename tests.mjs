@@ -269,7 +269,18 @@ feedFrame(1300);
 assert.ok(!labels.includes("命中"));
 feed.unmount();
 
-import { draw } from "./peach/stage.js";
+import { draw, feedNoteBounds } from "./peach/stage.js";
+for (const track of tracks) {
+  for (const start of track.starts) {
+    const bounds = dt => feedNoteBounds(cycleAt(1000+start+dt,false,track));
+    assert.ok(bounds(-1).bottom < 564);
+    assert.ok(Math.abs(bounds(-1).top-bounds(0).top)<1);
+    assert.equal(bounds(0).bottom,564);
+    assert.equal(bounds(200).bottom,564);
+    assert.ok(bounds(0).top < bounds(100).top && bounds(100).top < bounds(200).top);
+    assert.equal(bounds(600),null);
+  }
+}
 const streak = round(classic);
 function showStreak(t) {
   advance(streak,t);
@@ -280,10 +291,12 @@ function showStreak(t) {
 for (let n=0; n<8; n++) {
   const at = 1000 + 4000*n;
   edge(streak,at,true);
-  assert.equal(showStreak(at), n>=3);
+  assert.equal(showStreak(at), false);
+  assert.equal(showStreak(at+200), false);
   assert.equal(showStreak(at+2000), n>=2);
   edge(streak,at+2000,false);
   assert.equal(showStreak(at+2200), n>=2);
+  assert.equal(showStreak(at+3300), false);
 }
 assert.equal(showStreak(35000),false);
 assert.equal(streak.best,8);
