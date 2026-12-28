@@ -13,13 +13,17 @@ export const inside = (p, b) =>
   p.x <= b.x + b.width &&
   p.y >= b.y &&
   p.y <= b.y + b.height;
+const feedSinkSpeed = .27;
+const feedHeight = ms => 46 + ms * .047;
+export const feedSinkDuration = ms => feedHeight(ms) / feedSinkSpeed;
+
 // The Feed note continues behind the rail after landing. Clip its visible
 // geometry directly because some hosts ignore Canvas clip().
 export function feedNoteBounds(cycle) {
   if (!cycle.up && cycle.approach === null) return null;
   const a = cycle.up ? 1 : cycle.approach;
-  const head = cycle.up ? 564 + cycle.position * .27 : 270 + 294 * a * (.6 + .4*a);
-  const height = (46 + cycle.noteMs * .047) * (.55 + .45*a);
+  const head = cycle.up ? 564 + cycle.position * feedSinkSpeed : 270 + 294 * a * (.6 + .4*a);
+  const height = feedHeight(cycle.noteMs) * (.55 + .45*a);
   const tail = head - height;
   if (tail >= 564) return null;
   return { top: Math.max(258,tail), bottom: Math.min(564,head) };
@@ -749,15 +753,17 @@ export function draw(c, app, s) {
   const since = playing || feed
       ? t - (touching ? s.tapDownAt : r.pressAt ?? -1000)
       : 1000;
-  // Keep even a very short Feed tap visible without replaying the press on release.
-  const tapPressed = feed && (touching || since < 145);
+  // A successful single tap stays visibly pressed until this note clears the rail.
+  const releasedFor = feed ? t - (r.sinkUntil ?? -1000) : 1000;
+  const tapPressed = feed && (touching || since < 145 || releasedFor < 0);
+  const rebound = !tapPressed && releasedFor < 150 ? Math.sin(PI * releasedFor / 150) : 0;
   const pushed = tapPressed || (playing && held);
   const wave = Math.min(1, Math.max(0, since / 470));
   const impact = (1 - wave) ** 2;
   const active = pushed || wave < 1;
   const bx = (button.cx - cx) / k,
-    by = (button.cy - top) / k + (tapPressed ? 7 : pushed ? 5 : 0);
-  const bw = (button.width / k) * (tapPressed ? .92 : pushed ? 0.975 - 0.03 * impact : 1);
+    by = (button.cy - top) / k + (tapPressed ? 7 : pushed ? 5 : -2 * rebound);
+  const bw = (button.width / k) * (tapPressed ? .92 : pushed ? 0.975 - 0.03 * impact : 1 + .018 * rebound);
   const warm = pushed;
   const fill = playing ? r.fill : 0;
   const base = warm ? "#8a4226" : "#2b594f";

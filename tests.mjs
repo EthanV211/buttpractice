@@ -233,7 +233,11 @@ for (const item of tracks) {
   assert.deepEqual(tapStyle, pressedStyle);
   assert.ok(labels.includes("PERFECT"));
   pressFeed(195,500);
-  feedFrame(350);
+  feedFrame(Math.floor(feedSinkDuration(item.holds[0])) - 51);
+  assert.deepEqual(tapStyle,pressedStyle);
+  feedFrame(2);
+  assert.equal(tapStyle[1],idleStyle[1]);
+  feedFrame(150);
   assert.deepEqual(tapStyle,idleStyle);
   assert.ok(labels.includes("1000") && labels.includes("COMBO 1"));
   assert.ok(!labels.some(s => s === "COMBO" || s.includes("按住")));
@@ -297,7 +301,7 @@ for (let n=2; n<=8; n++) {
 }
 feed.unmount();
 
-import { draw, feedNoteBounds } from "./peach/stage.js";
+import { draw, feedNoteBounds, feedSinkDuration } from "./peach/stage.js";
 for (const track of tracks) {
   for (const start of track.starts) {
     const bounds = dt => feedNoteBounds(cycleAt(1000+start+dt,false,track));
@@ -306,6 +310,9 @@ for (const track of tracks) {
     assert.equal(bounds(0).bottom,564);
     assert.equal(bounds(200).bottom,564);
     assert.ok(bounds(0).top < bounds(100).top && bounds(100).top < bounds(200).top);
+    const clear = feedSinkDuration(track.holds[track.starts.indexOf(start)]);
+    assert.ok(bounds(clear-1));
+    assert.equal(bounds(clear+1),null);
     assert.equal(bounds(600),null);
   }
 }
