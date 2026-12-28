@@ -668,9 +668,15 @@ export function draw(c, app, s) {
           color,
         );
       oval(0, 562, 86 + age * 200, 5 + age * 60, null, color, 2);
-      rect(-95, 453 - age * 64, 190, 69, 23, "#142522eb");
-      txt(feedback.label, 0, 476 - age * 64, 35, color);
-      if (feedback.value) txt("+" + feedback.value, 0, 505 - age * 64, 20);
+      if (feedback.index === 3) {
+        // Misses can arrive while a long note still occupies the lane.
+        txt(feedback.label, -86, 452 - age * 64, 29, color, "right", 900,
+          Math.max(48, band(410, 470) - 86));
+      } else {
+        rect(-95, 453 - age * 64, 190, 69, 23, "#142522eb");
+        txt(feedback.label, 0, 476 - age * 64, 35, color);
+        if (feedback.value) txt("+" + feedback.value, 0, 505 - age * 64, 20);
+      }
       c.restore();
     }
     // The completion timestamp is the only clock for the COMBO burst.

@@ -190,6 +190,7 @@ const ctx = new Proxy({
   createRadialGradient: gradient,
   fillText(text, x, y) {
     labels.push(text);
+    if (text === "MISS") assert.ok(x < 0 && this.textAlign === "right");
     if (this.fillStyle === "#ffdb58") highlighted.push(text);
     if (text === "轻点夹住") tapStyle = [y, this.fillStyle];
   },
