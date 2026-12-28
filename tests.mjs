@@ -117,6 +117,12 @@ assert.equal(moveFill(partial, 3500), null);
 console.log("Partial hold returns left without a right endpoint cue OK");
 
 assert.deepEqual(tracks.map(t => t.id), ["orbit", "breeze", "cloud", "candy", "rush"]);
+for (const track of tracks.slice(2)) {
+  const short = track.holds.filter(ms => ms < 1000).length;
+  assert.ok(short >= track.holds.length * .4 && short <= track.holds.length * .6);
+  assert.ok(Math.min(...track.holds) >= 450 && Math.max(...track.holds) >= 1800);
+  assert.ok(new Set(track.holds).size >= 4);
+}
 for (const track of tracks) {
   const game = round(track);
   assert.equal(track.holds.length, track.starts.length);
@@ -319,7 +325,7 @@ for (const track of tracks) {
     const clear = feedSinkDuration(track.holds[track.starts.indexOf(start)]);
     assert.ok(bounds(clear-1));
     assert.equal(bounds(clear+1),null);
-    assert.equal(bounds(600),null);
+    assert.ok(!bounds(600) || bounds(600).bottom < 300); // A new note can already be approaching.
   }
 }
 for (const min of tiers) {
