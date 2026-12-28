@@ -264,9 +264,9 @@ export function draw(c, app, s) {
   if (mode === "pick") {
     const w = Math.min(168, band(149, 565));
     const pulse = s.previewing ? Math.sin(t * Math.PI * 2 * track.bpm / 60000) : 0;
-    peach(-85, 72, .73 + .035 * pulse);
-    txt("选择音乐", 38, 58, 27);
-    txt("点击试听，再次点击停止", 38, 94, 14, dim);
+    peach(-100, 72, .68 + .035 * pulse);
+    txt("选择音乐", 50, 58, 27);
+    txt("点击试听，再次点击停止", 50, 94, 14, dim, "center", 600, 180);
     areas.rows = tracks.map((item, i) => {
       const y = 187 + i * 84;
       const selected = track === item, playing = selected && s.previewing;
