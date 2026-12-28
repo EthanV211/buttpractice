@@ -13,7 +13,7 @@ tracks = json.loads(subprocess.check_output([
 ], cwd=root))
 sr = 44100
 track = tracks[0]
-period = track["period"] / 1000
+period = 3.6  # Orbit harmony repeats in eight-beat blocks, independent of note starts.
 tau = 2 * np.pi
 cue = np.zeros(36 * sr)
 
@@ -30,19 +30,28 @@ def ramp(t, seconds):
     return np.sin(np.clip(t / seconds, 0, 1) * np.pi / 2) ** 2
 
 
+def envelope(track):
+    lift = np.zeros(36 * sr)
+    for start, stop, ms in zip(track["starts"], track["starts"][1:]+[36000], track["holds"]):
+        a, b = round(start * sr / 1000), round(stop * sr / 1000)
+        t = np.arange(b-a) / sr
+        hold = ms / 1000
+        span = (stop - start) / 1000
+        lift[a:b] = np.where(t < hold, ramp(t, hold), ramp(span-t, span-hold))
+    return lift
+
+
 # Follow the root changes every four beats with a short crossfade.
-for i, ms in enumerate(track["holds"]):
-    hold = ms / 1000
+for i in range(round(36 / period)):
     t = np.arange(round(period * sr)) / sr
-    lift = np.where(t < hold, ramp(t, hold), ramp(period-t, period-hold))
     fade = ramp(t - period / 2 + .06, .12)
     keys = (55, 51) if i % 2 == 0 else (58, 55 if i == 9 else 53)
     tone = sum(w * np.sin(tau * 440 * 2**((key-69)/12) * t)
                for w, key in zip((1-fade, fade), keys))
     start = i * len(t)
-    cue[start:start+len(t)] = .14 * lift * tone
+    cue[start:start+len(t)] = .14 * tone
 
-render(track["cue"], cue, "64k")
+render(track["cue"], cue * envelope(track), "64k")
 
 # A soft filtered breath follows the score without adding another melody.
 for track in tracks:
@@ -52,12 +61,9 @@ for track in tracks:
     rng = np.random.default_rng(36)
     kernel = np.hanning(112)
     kernel /= np.linalg.norm(kernel)
-    for start, stop, ms in zip(track["starts"], track["starts"][1:]+[36000], track["holds"]):
+    lift = envelope(track)
+    for start, stop in zip(track["starts"], track["starts"][1:]+[36000]):
         a, b = round(start * sr / 1000), round(stop * sr / 1000)
-        t = np.arange(b-a) / sr
-        hold = ms / 1000
-        period = (stop - start) / 1000
-        lift = np.where(t < hold, ramp(t, hold), ramp(period-t, period-hold))
-        air = np.convolve(rng.normal(size=len(t)), kernel, "same")
-        cue[a:b] = .095 * lift * air
+        air = np.convolve(rng.normal(size=b-a), kernel, "same")
+        cue[a:b] = .095 * lift[a:b] * air
     render(track["cue"], cue, "48k")

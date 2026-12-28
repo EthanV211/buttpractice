@@ -1,7 +1,9 @@
+// The master uses 450 ms beats. Keep the opening bar and alternate short runs with holds.
+const orbitBeat = beats => beats * 450;
 export const orbit = {
-  id: "orbit", name: "星轨脉冲", bpm: 133, period: 3600,
-  // Each group lasts eight beats. Reserve at least four for release and approach.
-  holds: [1800, 900, 1575, 1350, 1800, 900, 1800, 675, 1350, 1800],
+  id: "orbit", name: "星轨脉冲", bpm: 133,
+  starts: [0, 8, 13, 20, 24, 32, 40, 44, 48, 56, 61, 68, 72].map(orbitBeat),
+  holds: [4, 2, 3, 1, 3.5, 4, 1, 1, 4, 1.5, 3, 1, 4].map(orbitBeat),
   cue: "orbit-cue", record: "peach.orbit.best",
 };
 export const classic = {
@@ -14,11 +16,10 @@ function song(id, name, bpm, starts, holds) {
   return { id, name, bpm, starts, holds, cue: id + "-cue", record: "peach." + id + ".best" };
 }
 // Allow 1.35s after short notes and at least 1.8s after sustained notes.
-// Four beats of chimes before the guitar enters.
-const windBeat = beats => Math.round(beats * 60000 / 145);
-const wind = song("wind", "风铃归途", 145,
-  [4, 13, 18, 23, 32, 37, 46, 51, 58, 67, 72, 77].map(windBeat),
-  [4, 1.5, 1.5, 4.5, 1.5, 3, 1.5, 2.5, 4, 1.5, 1.5, 4.5].map(windBeat));
+// First downbeat at 178 ms, beat length 464.47 ms.
+const wind = song("wind", "风铃归途", 129,
+  [178, 3894, 5752, 7609, 11325, 13183, 16899, 18757, 22472, 26188, 28046, 29904],
+  [1393, 464, 464, 1858, 464, 1161, 464, 1626, 1393, 464, 464, 1858]);
 const candy = song("candy", "棉花糖天空", 110,
   [0, 4330, 6240, 10060, 12240, 16600, 18510, 20690, 24510, 26700, 30500, 32410],
   [2180, 545, 1640, 820, 2180, 545, 820, 1640, 820, 1640, 545, 1640]);

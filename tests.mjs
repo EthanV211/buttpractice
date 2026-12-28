@@ -79,7 +79,7 @@ for (const track of tracks) {
   });
   assert.ok(grade({track,score:100*points}).hint.includes("全程完美"));
 }
-assert.equal(grade({track:tracks[0],score:9200}).hint,"再得 300 分，解锁榴莲");
+assert.equal(grade({track:tracks[0],score:12100}).hint,"再得 300 分，解锁榴莲");
 console.log("10 levels and thresholds across 5 tracks OK");
 import { moveFill } from "./peach/rhythm.js";
 const meter = round();
@@ -117,7 +117,7 @@ assert.equal(moveFill(partial, 3500), null);
 console.log("Partial hold returns left without a right endpoint cue OK");
 
 assert.deepEqual(tracks.map(t => t.id), ["orbit", "breeze", "wind", "candy", "rush"]);
-for (const track of tracks.slice(2)) {
+for (const track of tracks.filter(t => !t.period)) {
   assert.ok(track.starts.slice(1).some((start, i) => start - track.starts[i] - track.holds[i] <= 1500));
   const short = track.holds.filter(ms => ms < 1000).length;
   assert.ok(short >= track.holds.length * .4 && short <= track.holds.length * .6);
