@@ -262,33 +262,28 @@ export function draw(c, app, s) {
     c.restore();
   }
   if (mode === "pick") {
-    const w = Math.min(168, band(250, 560));
+    const w = Math.min(168, band(149, 565));
     const pulse = s.previewing ? Math.sin(t * Math.PI * 2 * track.bpm / 60000) : 0;
-    glow(0, 118, 150, cyan + "2f");
-    for (const radius of [87, 96])
-      oval(0, 118, radius, radius, null, cyan + "40", 1.5);
-    peach(0, 118, .98 + .035 * pulse);
-    star(-83, 74, 8, gold);
-    star(85, 165, 6, cyan);
-    txt("选择音乐", 0, 249, 30);
-    txt("点击曲目试听，再次点击停止", 0, 285, 15, dim);
+    peach(-85, 72, .73 + .035 * pulse);
+    txt("选择音乐", 38, 58, 27);
+    txt("点击试听，再次点击停止", 38, 94, 14, dim);
     areas.rows = tracks.map((item, i) => {
-      const y = 365 + i * 119;
+      const y = 187 + i * 84;
       const selected = track === item, playing = selected && s.previewing;
-      const color = i === 0 ? cyan : apricot;
-      rect(-w, y-50, w*2, 100, 22, selected ? "#23483f" : "#192f2c", selected ? color : "#39504d");
-      const x = -w + 41;
-      oval(x, y, 24, 24, color + "20");
+      const color = selected ? cyan : dim;
+      rect(-w, y-37, w*2, 74, 18, selected ? "#23483f" : "#192f2c", selected ? color : "#39504d");
+      const x = -w + 36;
+      oval(x, y, 21, 21, color + "20");
       if (playing) {
         for (const dx of [-7, 3]) rect(x+dx, y-9, 4, 18, 2, color);
       } else poly([[x-6,y-10],[x+10,y],[x-6,y+10]],color);
-      txt(item.name, x+39, y-14, 21, white, "left", 800, 2*w-130);
+      txt(item.name, x+36, y-11, 19, white, "left", 800, 2*w-120);
       txt(item.bpm + " BPM  ·  " + item.holds.length + " 组  ·  36 秒",
-          x+39, y+16, 13, dim, "left", 500, 2*w-125);
-      oval(w-30, y, 11, 11, selected ? color : null, selected ? color : dim, 1.5);
+          x+36, y+14, 13, dim, "left", 500, 2*w-120);
+      oval(w-30, y, 10, 10, selected ? color : null, color, 1.5);
       if (selected) poly([[w-36,y],[w-31,y+5],[w-24,y-5],[w-31,y+1]], ink);
-      if (playing) rect(-w+20,y+44,(2*w-40)*t/36000,3,1.5,color);
-      return { x: cx-w*k, y: top+(y-50)*k, width: w*2*k, height: 100*k };
+      if (playing) rect(-w+20,y+31,(2*w-40)*t/DURATION,3,1.5,color);
+      return { x: cx-w*k, y: top+(y-37)*k, width: w*2*k, height: 74*k };
     });
     const bx = (button.cx-cx)/k, by = (button.cy-top)/k, bw = button.width/k;
     rect(bx-bw/2, by-34, bw, 68, 34, gradient(by-34,68,"#a9f5d6","#70d5ac"));
@@ -702,7 +697,7 @@ export function draw(c, app, s) {
         ? held
           ? "按住继续"
           : "点击继续"
-        : t < LEAD
+        : cycle.lead
           ? "准备按住"
           : up
             ? held
@@ -853,10 +848,11 @@ export function draw(c, app, s) {
   );
 
   if (s.open) {
-    const x = Math.max(menuX, -band(56, 217));
-    const width = Math.min(268, band(56, 217)*2);
+    const menuHeight = 46 + tracks.length * 56;
+    const x = Math.max(menuX, -band(56, 57 + menuHeight));
+    const width = Math.min(268, band(56, 57 + menuHeight)*2);
     const box = (left, y, w, h) => ({x:cx+left*k,y:top+y*k,width:w*k,height:h*k});
-    rect(x, 57, width, 158, 18, "#122c28", "#508878");
+    rect(x, 57, width, menuHeight, 18, "#122c28", "#508878");
     txt(demo ? "选择音乐" : "切换曲目将重新开始", x+16, 78, 14, dim, "left");
     areas.menu = tracks.map((item, i) => {
       const y = 96 + i*56, active = item === track, playing = s.listening === item;

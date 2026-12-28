@@ -118,18 +118,19 @@ assert.equal(moveFill(partial, 2200), "left");
 assert.equal(moveFill(partial, 3500), null);
 console.log("Partial hold returns left without a right endpoint cue OK");
 
-assert.deepEqual(tracks.map(t => t.id), ["orbit", "breeze"]);
+assert.deepEqual(tracks.map(t => t.id), ["orbit", "breeze", "cloud", "candy", "rush"]);
 for (const track of tracks) {
   const game = round(track);
-  assert.equal(track.holds.length * track.period, DURATION);
+  assert.equal(track.holds.length, track.starts.length);
   for (const [i, duration] of track.holds.entries()) {
-    const at = 1000 + i * track.period;
-    assert.ok(duration > 0 && duration < track.period);
-    const gap = track.period - duration;
+    const at = 1000 + track.starts[i];
+    const period = (track.starts[i+1] ?? DURATION) - track.starts[i];
+    assert.ok(duration > 0 && duration < period);
+    const gap = period - duration;
     assert.ok(gap >= 1800, track.name + " #" + (i + 1) + " gap " + gap + "ms");
     // The incoming note must be visible throughout the reaction window.
     if (i + 1 < track.holds.length) {
-      const next = at + track.period;
+      const next = at + period;
       const preview = cycleAt(next - 1800, false, track);
       assert.equal(preview.up, false);
       assert.notEqual(preview.approach, null);
@@ -138,12 +139,12 @@ for (const track of tracks) {
     }
     assert.equal(cycleAt(at - 1, false, track).noteMs, duration);
     assert.equal(cycleAt(at, false, track).duration, duration);
-    assert.equal(cycleAt(at + duration, false, track).duration, track.period-duration);
+    assert.equal(cycleAt(at + duration, false, track).duration, period-duration);
     moveFill(game, at);
     edge(game, at, true);
     assert.equal(moveFill(game, at + duration), "right");
     edge(game, at + duration, false);
-    assert.equal(moveFill(game, at + track.period), "left");
+    assert.equal(moveFill(game, at + period), "left");
     assert.equal(game.score, (i+1)*1000);
   }
   assert.equal(grade(game)[0], "S");
@@ -195,6 +196,15 @@ function pressFeed(x, y) {
   labels.length = 0;
   feed.render(ctx);
   return action;
+}
+for (const [i, item] of tracks.entries()) {
+  pressFeed(75, 27);
+  assert.ok(labels.includes(item.name));
+  pressFeed(244, 123 + 56*i);
+  assert.equal([...playing][0].path, "assets/"+item.id+"-preview.mp3");
+  pressFeed(90, 123 + 56*i);
+  assert.equal(app.store.track, item);
+  assert.equal(playing.size, 0);
 }
 pressFeed(75, 27);
 assert.ok(labels.includes("选择音乐"));
@@ -260,20 +270,26 @@ onlyMusic("orbit");
 frame(36000);
 tap(628);
 assert.ok(labels.includes("星轨脉冲") && labels.includes("原版音乐"));
-tap(365);
+tap(187);
 onlyMusic("orbit");
-tap(484);
+tap(271);
 onlyMusic("breeze");
-tap(484);
+tap(271);
 onlyMusic();
-for (const track of [classic, tracks[0]]) {
-  tap(track === classic ? 484 : 365);
+for (const [i, track] of tracks.entries()) {
+  tap(187 + i * 84);
   onlyMusic(track.id);
   tap(628);
   onlyMusic();
   frame(1000);
   onlyMusic(track.id);
-  frame(36000);
+  frame(track.starts[0]);
+  scene.onPointer("pointerdown", {x:195,y:628}, {pointerId:1});
+  const cue = [...playing].find(a => a.path.endsWith("/"+track.cue+".mp3"));
+  assert.equal(cue.currentTime, track.starts[0]/1000);
+  frame(track.holds[0]);
+  scene.onPointer("pointerup", {x:195,y:628}, {pointerId:1});
+  frame(36000-track.starts[0]-track.holds[0]);
   assert.ok(labels.includes("选曲再来  ›"));
   tap(628);
   onlyMusic();

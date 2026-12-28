@@ -1,7 +1,8 @@
 import { createPreview } from "../preview.js";
-import { tracks, orbit } from "../tracks.js";
+import { tracks, orbit, classic } from "../tracks.js";
 import { draw, inside } from "../stage.js";
 import {
+  groupDuration,
   moveFill,
   round,
   edge,
@@ -131,7 +132,7 @@ export function createScene() {
       return;
     }
     const pos = t - cueAt;
-    if (pos >= track.period) {
+    if (pos >= groupDuration(cueAt, track)) {
       cue.pause();
       cueAt = null;
       return;
@@ -144,7 +145,7 @@ export function createScene() {
     if (pos >= 0 && !cueStarted) {
       cueStarted = true;
       try {
-        cue.currentTime = (track === orbit ? t - LEAD : pos) / 1000;
+        cue.currentTime = (track === classic ? pos : t - LEAD) / 1000;
       } catch {}
       play(cue);
     }

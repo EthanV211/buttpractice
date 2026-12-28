@@ -2,14 +2,22 @@ import { classic } from "./tracks.js";
 
 export const LEAD = 1000, DURATION = 36000;
 
-function holdAt(start, { period, holds }) {
-  const i = Math.floor((start - LEAD) / period);
-  return holds[Math.max(0, Math.min(holds.length - 1, i))];
+function groupAt(elapsed, track) {
+  let i = track.starts.length - 1;
+  while (i > 0 && elapsed < track.starts[i]) i--;
+  return i;
+}
+export function groupDuration(start, track) {
+  const i = groupAt(start - LEAD, track);
+  return (track.starts[i+1] ?? DURATION) - track.starts[i];
+}
+function holdAt(start, track) {
+  return track.holds[groupAt(start - LEAD, track)];
 }
 export function round(track = classic) {
   return {
     track,
-    next: LEAD,
+    next: LEAD + track.starts[0],
     pending: null,
     score: 0,
     combo: 0,
@@ -23,7 +31,7 @@ export function round(track = classic) {
   };
 }
 function judge(r, index, t) {
-  r.next += r.track.period;
+  r.next += groupDuration(r.next, r.track);
   r.pending = null;
   r.counts[index]++;
   r.combo = index === 3 ? 0 : r.combo + 1;
@@ -70,24 +78,25 @@ export function grade(r) {
 }
 
 export function cycleAt(ms, demo = false, track = classic) {
-  const { period, holds } = track;
-  const lead = ms < LEAD;
-  const elapsed = lead
-    ? 0
-    : demo
-      ? (ms - LEAD) % DURATION
-      : Math.min(DURATION, ms - LEAD);
-  const phase = elapsed % period;
-  const hold = holdAt(LEAD + elapsed, track);
-  const up = !lead && elapsed < DURATION && phase < hold;
-  const duration = lead ? LEAD : up ? hold : period - hold;
-  const position = lead ? ms : elapsed === DURATION ? duration : up ? phase : phase - hold;
+  const { starts, holds } = track;
+  const lead = ms < LEAD + starts[0];
+  // Repeat the playable portion of the chart without a second intro on the feed.
+  const elapsed = demo && !lead
+    ? starts[0] + (ms - LEAD - starts[0]) % (DURATION - starts[0])
+    : Math.max(0, Math.min(DURATION, ms - LEAD));
+  const i = groupAt(elapsed, track);
+  const phase = elapsed - starts[i];
+  const hold = holds[i];
+  const up = !lead && phase < hold;
+  const duration = lead ? LEAD + starts[0] : up ? hold
+    : (starts[i+1] ?? DURATION) - starts[i] - hold;
+  const position = lead ? ms : up ? phase : phase - hold;
   const progress = position / duration;
-  const upcoming = (Math.floor(elapsed / period) + (up || lead ? 0 : 1)) % holds.length;
+  const upcoming = (i + (up || lead ? 0 : 1)) % holds.length;
   return {
-    elapsed, position, duration, up, progress,
+    elapsed, position, duration, up, progress, lead,
     noteMs: holds[upcoming],
-    approach: lead || (!up && (demo || elapsed < DURATION - period)) ? progress : null,
+    approach: lead || (!up && (demo || i + 1 < holds.length)) ? progress : null,
     remaining: (duration - position) / 1000,
     tension: lead ? 0 : (1 - Math.cos(Math.PI * (up ? progress : 1 + progress))) / 2,
   };
@@ -124,7 +133,7 @@ export function moveFill(r, ms) {
     r.fillHeld = r.held;
     const start = time - dt;
     const hold = holdAt(r.held && Math.abs(start - r.next) <= 300 ? r.next : start, r.track);
-    r.fillDuration = r.held ? hold : r.track.period - hold;
+    r.fillDuration = r.held ? hold : groupDuration(start, r.track) - hold;
     r.fillOrigin = r.fill;
     r.fillStart = start;
   }

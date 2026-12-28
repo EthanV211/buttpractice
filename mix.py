@@ -1,4 +1,4 @@
-"""Generate only the Orbit Bloom touch cue. Leave both masters intact."""
+"""Render synchronized cues without altering the music masters."""
 import json
 from pathlib import Path
 import subprocess
@@ -7,11 +7,12 @@ import numpy as np
 
 root = Path(__file__).resolve().parent
 out = root / "peach/detail/assets"
-track = json.loads(subprocess.check_output([
+tracks = json.loads(subprocess.check_output([
     "node", "--input-type=module", "-e",
-    'import {orbit} from "./peach/tracks.js"; console.log(JSON.stringify(orbit))'
+    'import {tracks} from "./peach/tracks.js"; console.log(JSON.stringify(tracks))'
 ], cwd=root))
 sr = 44100
+track = tracks[0]
 period = track["period"] / 1000
 tau = 2 * np.pi
 cue = np.zeros(36 * sr)
@@ -42,3 +43,21 @@ for i, ms in enumerate(track["holds"]):
     cue[start:start+len(t)] = .14 * lift * tone
 
 render(track["cue"], cue, "64k")
+
+# A soft filtered breath follows the score without adding another melody.
+for track in tracks:
+    if track["id"] in ("breeze", "orbit"):
+        continue
+    cue = np.zeros(36 * sr)
+    rng = np.random.default_rng(36)
+    kernel = np.hanning(112)
+    kernel /= np.linalg.norm(kernel)
+    for start, stop, ms in zip(track["starts"], track["starts"][1:]+[36000], track["holds"]):
+        a, b = round(start * sr / 1000), round(stop * sr / 1000)
+        t = np.arange(b-a) / sr
+        hold = ms / 1000
+        period = (stop - start) / 1000
+        lift = np.where(t < hold, ramp(t, hold), ramp(period-t, period-hold))
+        air = np.convolve(rng.normal(size=len(t)), kernel, "same")
+        cue[a:b] = .095 * lift * air
+    render(track["cue"], cue, "48k")
