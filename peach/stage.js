@@ -401,7 +401,7 @@ export function draw(c, app, s) {
     }
     txt("分数",center,299,14,dim);
     txt(String(shown),center,324,25+7*pulse,flash ? "#ffe59c" : gold,"center",900,cardWidth-8);
-    if (!feed) txt("连击 " + r.combo, center,348,12,flash ? gold : dim);
+    if (!feed) txt("连击 " + r.combo, center,348,14,flash ? gold : dim);
     else txt("命中 " + r.hits, center,348,12,dim);
     const right = -center;
     txt("提肛总进度",right,299,14,dim,"center",700,cardWidth-6);
@@ -625,6 +625,28 @@ export function draw(c, app, s) {
       rect(-95, 453 - age * 64, 190, 69, 23, "#142522eb");
       txt(feedback.label, 0, 476 - age * 64, 35, color);
       if (feedback.value) txt("+" + feedback.value, 0, 505 - age * 64, 20);
+      c.restore();
+    }
+    // A hold earns its combo only at completion. Pulse the earned count
+    // again at the next landing, without crediting the new hold early.
+    const count = feed ? r.hits : r.combo;
+    if (count >= 3 && (!feed || (feedback?.value && age < 1.25))) {
+      const elapsed = !feed && up ? cycle.position / 1000 : age;
+      const pulse = Math.sin(PI * Math.min(1, elapsed / .38));
+      const x = Math.min(149, band(455, 553) - 25);
+      const y = 510 - 7 * pulse;
+      const color = count >= 5 ? "#ffe486" : cyan;
+      c.save();
+      if (feed) c.globalAlpha = Math.min(1, (1.25-age)*4);
+      glow(x,y,32+8*pulse,color+"32");
+      const size = 36 + 8*pulse;
+      txt(String(count),x,y-6,size,"#11251e","center",900,46);
+      txt(String(count),x,y-8,size,color,"center",900,46);
+      txt(feed ? "命中" : "连击",x,y+19,16,white);
+      if (pulse > 0) {
+        star(x-19,y-28,6*pulse,white);
+        star(x+18,y-34,8*pulse,color);
+      }
       c.restore();
     }
   } else {

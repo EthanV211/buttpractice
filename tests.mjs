@@ -259,7 +259,33 @@ assert.equal(app.store.track, classic);
 feedFrame(1000 + classic.starts[0]);
 assert.equal(pressFeed(195,628), undefined);
 assert.ok(labels.includes("PERFECT") && labels.includes("命中 1"));
+feedFrame(4000);
+pressFeed(195,628);
+assert.ok(!labels.includes("命中"));
+feedFrame(8000); // One missed note does not reset cumulative Feed hits.
+pressFeed(195,628);
+assert.ok(labels.includes("命中 3") && labels.includes("命中") && !labels.includes("连击"));
+feedFrame(1300);
+assert.ok(!labels.includes("命中"));
 feed.unmount();
+
+import { draw } from "./peach/stage.js";
+const streak = round(classic);
+function showStreak(t) {
+  advance(streak,t);
+  labels.length = 0;
+  draw(ctx,app,{mode:"play",r:streak,t});
+  return labels.includes("连击");
+}
+for (let n=0; n<5; n++) {
+  const at = 1000 + 4000*n;
+  edge(streak,at,true);
+  assert.equal(showStreak(at), n>=3);
+  assert.equal(showStreak(at+2000), n>=2);
+  edge(streak,at+2000,false);
+}
+assert.equal(showStreak(23000),false);
+assert.equal(streak.best,5);
 onlyMusic();
 console.log("Feed single tap, input cancellation, scoring, loop, music and handoff OK");
 const scene = createScene();
