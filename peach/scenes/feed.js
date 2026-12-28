@@ -66,12 +66,12 @@ export function createScene() {
   function target(p) {
     if (!app.isPointInteractive(p)) return null;
     if (inside(p, areas.music)) return "music";
-    if (inside(p, areas.button)) return "detail";
     return "tap";
   }
 
   function tap(at) {
     play(); // A user gesture can unlock audio if autoplay was denied.
+    r.pressAt = t;
     r.participating = true;
     const arrival = LEAD + r.track.starts[next];
     const delta = Math.abs(at - arrival);
@@ -129,7 +129,6 @@ export function createScene() {
       tick(now);
       if (!press) return;
       press = null;
-      if (action === "detail") return "enter-detail";
       if (action === "music") {
         reset(tracks[(tracks.indexOf(r.track) + 1) % tracks.length], now);
       } else tap(at);

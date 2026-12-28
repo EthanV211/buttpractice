@@ -206,7 +206,7 @@ function feedFrame(ms) {
 function feedEvent(type, x=195, y=500) {
   return feed.onPointer(type, {x,y}, {pointerId:1});
 }
-assert.ok(labels.includes("点击换歌") && labels.includes("进入长按挑战  ›"));
+assert.ok(labels.includes("点击换歌") && labels.includes("轻点夹住"));
 for (const item of tracks) {
   assert.equal(app.store.track, item);
   feedFrame(1000 + item.starts[0]);
@@ -256,7 +256,9 @@ assert.ok(!labels.includes("MISS"));
 assert.ok(labels.includes("命中 0") && labels.includes("0%"));
 pressFeed(75,27);
 assert.equal(app.store.track, classic);
-assert.equal(pressFeed(195,628), "enter-detail");
+feedFrame(1000 + classic.starts[0]);
+assert.equal(pressFeed(195,628), undefined);
+assert.ok(labels.includes("PERFECT") && labels.includes("命中 1"));
 feed.unmount();
 onlyMusic();
 console.log("Feed single tap, input cancellation, scoring, loop, music and handoff OK");

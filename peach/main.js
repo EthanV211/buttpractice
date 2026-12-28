@@ -21,7 +21,6 @@ import {
 import { createScene as createFeedScene } from "./scenes/feed.js";
 
 const ready = dy.deferFeedReady();
-const requestDetail = () => dy.enterDetail();
 
 const TITLE = "不如提肛";
 const W = 720;
@@ -124,7 +123,6 @@ const app = {
   H: H,
   canvas: canvas,
   store: store,
-  selfDrawnDetail: requestDetail !== null,
   createLayerCache,
   get dpr() {
     return view.dpr || 1;
@@ -327,7 +325,6 @@ function resize() {
 }
 
 // ---------------- 输入：只交给当前场景 ----------------
-let enteringDetail = false;
 ["pointerdown", "pointermove", "pointerup", "pointercancel"].forEach(
   function (type) {
     canvas.addEventListener(type, function (e) {
@@ -352,22 +349,7 @@ let enteringDetail = false;
         switchScene(wanted);
         invalidate();
       } else if (active && activeName === wanted) {
-        const action = active.onPointer(type, point, e);
-        if (
-          activeName === "feed" &&
-          action === "enter-detail" &&
-          requestDetail &&
-          !enteringDetail
-        ) {
-          enteringDetail = true;
-          requestDetail()
-            .catch(function (err) {
-              console.warn("[scene] 进入详情失败", err);
-            })
-            .finally(function () {
-              enteringDetail = false;
-            });
-        }
+        active.onPointer(type, point, e);
         // 场景在静止态（update 返回 false）停掉 RAF 后，非 move 输入保底唤醒一次重绘，避免结算/重开按钮点击后画面定格。
         if (type !== "pointermove") invalidate();
       }

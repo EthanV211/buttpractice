@@ -682,7 +682,7 @@ export function draw(c, app, s) {
   }
   const playing = !feed && !end && !paused;
   const pushed = playing && held;
-  const since = playing
+  const since = playing || feed
       ? t - (r.pressAt ?? -1000)
       : 1000;
   const wave = Math.min(1, Math.max(0, since / 470));
@@ -696,7 +696,7 @@ export function draw(c, app, s) {
   const base = warm ? "#8a4226" : "#2b594f";
   const surface = ["#5da38d", "#468673", "#306b58"];
   const label = feed
-    ? "进入长按挑战"
+    ? "轻点夹住"
     : end
       ? "选曲再来"
       : paused
@@ -832,7 +832,7 @@ export function draw(c, app, s) {
   }
   rect(bx - bw * 0.29, by - 29, bw * 0.58, 5, 2.5, "#ffffff38");
   const caption =
-    label + (playing ? "  " + (Math.ceil(cycle.remaining * 10) / 10).toFixed(1) + " 秒" : "  ›");
+    label + (playing ? "  " + (Math.ceil(cycle.remaining * 10) / 10).toFixed(1) + " 秒" : feed ? "" : "  ›");
   const maxTextWidth = pushed ? bw - 62 : bw - 28;
   if (playing)
     txt(caption, bx, by + 1.5, 24, "#10251f80", "center", 900, maxTextWidth);
@@ -842,7 +842,7 @@ export function draw(c, app, s) {
     end
       ? "截图留纪念"
       : feed
-        ? "音符触线时，轻点屏幕一次"
+        ? "音符触线时，轻点一次"
         : "呼气上提  ·  吸气放松  ·  别憋气",
     0,
     682,
