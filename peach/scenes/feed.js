@@ -7,6 +7,7 @@ const LOOP = LEAD + DURATION;
 
 export function createScene() {
   let app, press, areas, r, start, t, pausedAt, music, started, next;
+  let attempt = 0;
   const players = new Map();
 
   function reset(track, now) {
@@ -19,20 +20,23 @@ export function createScene() {
     }
     music = players.get(track);
     started = false;
-    start = now;
-    t = 0;
+    // Feed mounts on visibility. Skip the detail countdown on the shared chart clock.
+    start = now - LEAD;
+    t = LEAD;
     next = 0;
     r = { ...round(track), participating: false };
+    play();
   }
 
   function play() {
-    if (started || t < LEAD) return;
+    if (started) return;
+    const id = ++attempt;
     const player = music;
     started = true;
     try {
       player.currentTime = (t - LEAD) / 1000;
       player.play()?.catch?.(() => {
-        if (music === player) started = false;
+        if (id === attempt) started = false;
       });
     } catch { started = false; }
   }
@@ -42,13 +46,11 @@ export function createScene() {
       start += now - pausedAt;
       pausedAt = null;
     }
-    const old = t;
     t = now - start;
     if (t >= LOOP) {
       if (press?.action === "tap") press = null;
       reset(r.track, now);
     }
-    if (old < LEAD && t >= LEAD) play();
     const starts = r.track.starts;
     const cutoff = press?.action === "tap" ? press.at : t;
     while (next < starts.length && cutoff > LEAD + starts[next] + WINDOW) {

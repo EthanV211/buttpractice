@@ -208,6 +208,8 @@ const app = {
 };
 const feed = createFeed();
 feed.mount(app);
+onlyMusic("orbit");
+assert.equal([...playing][0].currentTime, 0);
 feed.render(ctx);
 function pressFeed(x, y) {
   feed.onPointer("pointerdown", {x,y}, {pointerId:1});
@@ -229,7 +231,7 @@ assert.ok(labels.includes("点击换歌") && labels.includes("轻点夹住"));
 const idleStyle = tapStyle;
 for (const item of tracks) {
   assert.equal(app.store.track, item);
-  feedFrame(1000 + item.starts[0]);
+  feedFrame(item.starts[0]);
   onlyMusic(item.id);
   assert.ok(labels.includes("点一下"));
   feedEvent("pointerdown",195,628);
@@ -252,7 +254,7 @@ for (const item of tracks) {
   assert.ok(!labels.some(s => s === "COMBO" || s.includes("按住")));
   pressFeed(75,27);
   assert.ok(!labels.includes("选择音乐"));
-  onlyMusic();
+  onlyMusic(app.store.track.id);
 }
 assert.equal(app.store.track, tracks[0]);
 feedEvent("pointerdown",75,27);
@@ -275,7 +277,8 @@ feed.cancelPress();
 onlyMusic();
 feedFrame(5000);
 onlyMusic("orbit");
-feedFrame(3350); // Second note +250ms, released after the window.
+assert.equal([...playing][0].currentTime, 1.5);
+feedFrame(2350); // Second note +250ms, released after the window.
 feedEvent("pointerdown");
 feedFrame(100);
 feedEvent("pointerup");
@@ -283,16 +286,18 @@ feedFrame(0);
 assert.ok(labels.includes("GREAT"));
 feedFrame(3600);
 assert.ok(labels.includes("MISS") && labels.includes("800"));
-feedFrame(36950-8550);
+feedFrame(35950-7550);
 feedEvent("pointerdown");
 feedFrame(50);
 feedEvent("pointerup");
 feedFrame(0);
 assert.ok(!labels.includes("MISS"));
+onlyMusic("orbit");
+assert.equal([...playing][0].currentTime, 0);
 assert.ok(labels.includes("COMBO 0") && labels.includes("0%"));
 pressFeed(75,27);
 assert.equal(app.store.track, classic);
-feedFrame(1000 + classic.starts[0]);
+feedFrame(classic.starts[0]);
 assert.equal(pressFeed(195,628), undefined);
 assert.ok(labels.includes("PERFECT") && labels.includes("COMBO 1"));
 for (let n=2; n<=8; n++) {
