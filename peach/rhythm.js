@@ -71,15 +71,33 @@ export function edge(r, t, down) {
   r.pending = d <= 100 ? 0 : d <= 200 ? 1 : 2;
   return true;
 }
+// Minimum accuracy (%), title, item, punchline. Order matches levels.png.
+const levels = [
+  [0, "肛肛拿下", "樱桃", "新手礼包，轻轻一夹就到手。"],
+  [20, "一切肛好", "核桃", "这份工作，还是交给核桃夹吧。"],
+  [30, "肛正不阿", "鸡蛋", "差一点，早餐就变成煎蛋了。"],
+  [40, "以柔克肛", "猕猴桃", "一身短毛，居然还会打滑。"],
+  [50, "肛柔并济", "梨", "刚说稳了，它就想不告而别。"],
+  [60, "血气方肛", "香蕉", "它有自己的方向，我有自己的坚持。"],
+  [70, "无欲则肛", "火龙果", "夹住很帅，爆汁很狼狈。"],
+  [80, "提肛挈领", "铅球", "地心引力，今天算你遇到对手了。"],
+  [90, "百炼成肛", "菠萝", "夹住是勇气，坐稳是意志。"],
+  [95, "烈火金肛", "榴莲", "这叫跟生活正面谈判。"],
+];
+
 export function grade(r) {
-  const a = r.score / (r.track.holds.length * 1000);
-  return a >= 0.95
-    ? ["S", "提肛宗师"]
-    : a >= 0.85
-      ? ["A", "律动达人"]
-      : a >= 0.7
-        ? ["B", "节奏萌新"]
-        : ["C", "初来乍桃"];
+  const max = r.track.holds.length * 1000;
+  let index = 0;
+  while (index + 1 < levels.length && r.score * 100 >= levels[index+1][0] * max) index++;
+  const [,title,item,line] = levels[index];
+  const next = levels[index+1];
+  const accuracy = Number((r.score * 100 / max).toFixed(1)) + "%";
+  // All awards are multiples of 100. Round the target up, not the accuracy.
+  const target = next ? Math.ceil(next[0] * max / 10000) * 100 : max;
+  const hint = next ? "再得 " + (target-r.score) + " 分，解锁" + next[2]
+    : r.score === max ? "全程完美，谁来挑战我的满分？" : "已达最高段位，下一站全程完美！";
+  return { level:index+1, title, item, line, accuracy, hint,
+    headline: r.score ? "我能夹住" + item + "，你呢？" : "先送我一对樱桃热热身！" };
 }
 
 export function cycleAt(ms, demo = false, track = classic) {
@@ -105,25 +123,6 @@ export function cycleAt(ms, demo = false, track = classic) {
     remaining: (duration - position) / 1000,
     tension: lead ? 0 : (1 - Math.cos(Math.PI * (up ? progress : 1 + progress))) / 2,
   };
-}
-
-// The copy refers only to timing and touch results.
-export function challenge(r) {
-  const p = r.counts[0], total = r.track.holds.length;
-  if (p === total)
-    return ["这节拍，被我拿捏了", total + " 次全是 PERFECT，你也能全中吗？"];
-  if (r.groups === total)
-    return ["一拍没落，稳稳收工", "我连中了 " + total + " 组，你能拿几个 PERFECT？"];
-  if (r.groups === total - 1)
-    return ["就差一颗桃！", total + " 组拿下 " + r.groups + " 组，最后一颗谁来摘？"];
-  if (r.best >= 4)
-    return ["我的桃子有点节奏感", "连续命中 " + r.best + " 组，换你能连几组？"];
-  if (r.groups > 0)
-    return [
-      "工位上，悄悄练了一把",
-      "36 秒命中 " + r.groups + " 组，你能比我多一组吗？",
-    ];
-  return ["桃子动了，我还没动", "这一局 0 命中，你中一组就赢我了。"];
 }
 
 // Integrate the previous finger state before applying a new pointer edge.

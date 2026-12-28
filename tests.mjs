@@ -3,12 +3,12 @@ import { tracks, classic } from "./peach/tracks.js";
 import { DURATION, round, advance, edge, grade } from "./peach/rhythm.js";
 const {holds: HOLDS, period: PERIOD} = classic;
 for (const [offset, value, rank] of [
-  [0, 1000, "S"],
-  [-100, 1000, "S"],
-  [101, 800, "B"],
-  [200, 800, "B"],
-  [-300, 500, "C"],
-  [301, 0, "C"],
+  [0, 1000, 10],
+  [-100, 1000, 10],
+  [101, 800, 8],
+  [200, 800, 8],
+  [-300, 500, 5],
+  [301, 0, 1],
 ]) {
   const r = round();
   for (let n = 1; n < 36; n += 4) {
@@ -19,7 +19,7 @@ for (const [offset, value, rank] of [
     assert.equal(r.score, ((n + 3) / 4) * value);
   }
   assert.equal(r.groups, value ? 9 : 0);
-  assert.equal(grade(r)[0], rank);
+  assert.equal(grade(r).level, rank);
   assert.equal(
     r.counts.reduce((a, b) => a + b),
     9,
@@ -69,20 +69,18 @@ for (const [duration, score] of [
   assert.equal(a.score, score);
 }
 console.log("Variable holds OK");
-import { challenge } from "./peach/rhythm.js";
-for (const [groups, best, perfect, expected] of [
-  [9, 9, 9, "全是"],
-  [9, 9, 8, "连中"],
-  [8, 8, 8, "8 组"],
-  [6, 4, 3, "4 组"],
-  [3, 2, 0, "3 组"],
-  [0, 0, 0, "0 命中"],
-]) {
-  assert.ok(
-    challenge({ track: classic, groups, best, counts: [perfect] })[1].includes(expected),
-  );
+const tiers = [0,20,30,40,50,60,70,80,90,95];
+for (const track of tracks) {
+  const points = track.holds.length * 10;
+  tiers.forEach((min,i)=>{
+    const score = min*points;
+    assert.equal(grade({track,score}).level,i+1);
+    if (i) assert.equal(grade({track,score:score-1}).level,i);
+  });
+  assert.ok(grade({track,score:100*points}).hint.includes("全程完美"));
 }
-console.log("6 result messages OK");
+assert.equal(grade({track:tracks[0],score:9200}).hint,"再得 300 分，解锁榴莲");
+console.log("10 levels and thresholds across 5 tracks OK");
 import { moveFill } from "./peach/rhythm.js";
 const meter = round();
 for (const [time, held, position, sound] of [
@@ -147,14 +145,20 @@ for (const track of tracks) {
     assert.equal(moveFill(game, at + period), "left");
     assert.equal(game.score, (i+1)*1000);
   }
-  assert.equal(grade(game)[0], "S");
-  assert.ok(challenge(game)[1].startsWith(String(track.holds.length)));
+  assert.equal(grade(game).level, 10);
+  assert.equal(grade(game).item, "榴莲");
   console.log(track.name, game.score, "OK");
 }
 
 // Run the chooser and both rounds without changing a live simulator session.
 import { createScene } from "./peach/scenes/detail.js";
 import { existsSync } from "node:fs";
+globalThis.Image = class {
+  set src(path) {
+    assert.ok(existsSync("peach/" + path));
+    this.onload();
+  }
+};
 const playing = new Set();
 globalThis.Audio = class {
   constructor(path) {
@@ -370,7 +374,11 @@ assert.ok(labels.includes("0%") && labels.includes("0"));
 frame(1000);
 onlyMusic("orbit");
 frame(36000);
+assert.ok(labels.includes("肛肛拿下") && labels.includes("再夹一次"));
 tap(628);
+assert.ok(labels.includes("COMBO 0") && !labels.includes("本局成绩"));
+frame(37000);
+tap(27,75);
 assert.ok(labels.includes("星轨脉冲") && labels.includes("原版音乐"));
 tap(187);
 onlyMusic("orbit");
@@ -392,8 +400,8 @@ for (const [i, track] of tracks.entries()) {
   frame(track.holds[0]);
   scene.onPointer("pointerup", {x:195,y:628}, {pointerId:1});
   frame(36000-track.starts[0]-track.holds[0]);
-  assert.ok(labels.includes("选曲再来  ›"));
-  tap(628);
+  assert.ok(labels.includes("再夹一次"));
+  tap(27,75);
   onlyMusic();
   assert.ok(labels.includes("选择音乐"));
 }

@@ -12,6 +12,7 @@ import {
 } from "../rhythm.js";
 export function createScene() {
   const tones = {};
+  let atlas, loaded = false, endedAt = 0;
   const clips = createPreview();
   let open = false, resumeAfterMenu = false;
   function closeMenu() {
@@ -212,6 +213,8 @@ export function createScene() {
     }
     if (t >= LEAD + DURATION) {
       mode = "end";
+      endedAt = performance.now();
+      finger = null;
       music.pause();
       record = Math.max(record, r.score);
       try {
@@ -222,6 +225,9 @@ export function createScene() {
   return {
     mount(a) {
       app = a;
+      atlas = new Image();
+      atlas.onload = () => { loaded = true; app.invalidate(); };
+      atlas.src = "detail/assets/levels.png";
       tones.left = new Audio("detail/assets/left.mp3");
       tones.right = new Audio("detail/assets/right.mp3");
       tones.left.volume = tones.right.volume = 0.21;
@@ -231,6 +237,7 @@ export function createScene() {
       begin();
     },
     unmount() {
+      atlas.onload = null;
       pause();
       cue.pause();
       miss.pause();
@@ -246,10 +253,10 @@ export function createScene() {
         return true;
       }
       tick();
-      return mode === "run";
+      return mode === "run" || (mode === "end" && performance.now() - endedAt < 900);
     },
     render(c) {
-      areas = draw(c, app, { t, r, mode, record, previewing, blocked, open, listening: clips.track });
+      areas = draw(c, app, { t, r, mode, record, atlas: loaded ? atlas : null, resultAge: performance.now()-endedAt, previewing, blocked, open, listening: clips.track });
     },
     onPointer(type, p, e) {
       if (type !== "pointermove") app.invalidate();
@@ -263,6 +270,11 @@ export function createScene() {
           else if (inside(p, areas.button)) begin();
           return;
         }
+        if (mode === "end") {
+          if (inside(p, areas.music)) picker();
+          else if (inside(p, areas.button)) begin();
+          return;
+        }
         if (open || inside(p, areas.music)) {
           menuTap(p);
           return;
@@ -273,10 +285,6 @@ export function createScene() {
             !(mode === "pause" && !r.held && inside(p, areas.pause))
           )
             return;
-          if (mode === "end") {
-            picker();
-            return;
-          }
           mode = "run";
           start = performance.now() - t;
           syncAudio();

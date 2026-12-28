@@ -1,5 +1,5 @@
 import { tracks, orbit } from "./tracks.js";
-import { challenge, grade, cycleAt, LEAD, DURATION } from "./rhythm.js";
+import { grade, cycleAt, LEAD, DURATION } from "./rhythm.js";
 const apricot = "#f2a682",
   cyan = "#8ce8c7",
   gold = "#f0c86e",
@@ -309,7 +309,7 @@ export function draw(c, app, s) {
   const score = r.score;
   const overall = Math.min(1, cycle.elapsed / DURATION);
   const menuX = -margin, menuW = Math.min(164, margin * 1.03);
-  if (!end) {
+  {
     areas.music = {x: cx+menuX*k, y: top, width: menuW*k, height: 55*k};
     rect(menuX, 2, menuW, 49, 24, "#20453e", s.open ? cyan : "#488272");
     c.save();
@@ -331,15 +331,10 @@ export function draw(c, app, s) {
     const x = menuX+menuW-15, dy = s.open ? -4 : 4;
     if (feed) poly([[x-5,20],[x+3,26],[x-5,32]],cyan);
     else poly([[x-5,26-dy/2],[x+5,26-dy/2],[x,26+dy]], cyan);
-    const right = margin - (feed ? 0 : ps+6);
+    const right = margin - (feed || end ? 0 : ps+6);
     const space = margin+right-menuW-8;
     txt("不如提肛", right, 16, 22, white, "right", 900, space);
     txt(track.bpm + " BPM  /  36 秒", right, 41, 12, dim, "right", 600, space);
-  } else {
-    txt("不如提肛", -margin, 16, 23, white, "left");
-    txt(track.name + "  /  36 秒", -margin, 41, 12, dim, "left");
-    txt("总分", margin, 10, 13, dim, "right");
-    txt(String(score), margin, 36, 26, gold, "right");
   }
   if (!feed && !end) {
     const x = margin - ps / 2;
@@ -681,57 +676,58 @@ export function draw(c, app, s) {
       c.restore();
     }
   } else {
-    const [rank, title] = grade(r),
-      w = Math.min(a, band(260, 578));
-    rect(-w - 5, 70, 2 * w + 10, 517, 26, "#1a2d2a", "#36534b");
-    const [headline, invite] = challenge(r);
-    const accent = rank === "S" ? gold : rank === "A" ? apricot : cyan;
-    glow(0, 168, 158, accent + "2b");
-    for (const d of [-1, 1]) {
-      star(d * 110, 143, 6, accent);
-      star(d * 123, 176, 3, white);
-      star(d * 94, 188, 3, accent);
+    const result = grade(r);
+    const w = Math.min(a, band(70, 581));
+    const panel = "#1a2d2a";
+    rect(-w, 74, 2*w, 504, 23, panel, "#36534b");
+    txt("本局成绩", 0, 99, 17, dim);
+    const u = Math.min(1, (s.resultAge ?? 900)/850);
+    const pop = 1 - .14*(1-u)**3 + .08*Math.sin(PI*2*u)*(1-u);
+    c.save();
+    c.translate(0, 193);
+    c.scale(pop,pop);
+    if (s.atlas) {
+      // Source centers in the original two-row illustration sheet.
+      const i = result.level-1;
+      const sx = [224,609,991,1375,1764][i%5], sy = i<5 ? 208 : 583;
+      c.drawImage(s.atlas, sx-180,sy-180,360,360, -75,-75,150,150);
+      // Paint over the corners without relying on host clip support.
+      c.beginPath();
+      c.moveTo(-76,-76);
+      c.lineTo(76,-76);
+      c.lineTo(76,76);
+      c.lineTo(-76,76);
+      c.closePath();
+      c.moveTo(75,0);
+      c.arc(0,0,75,0,-2*PI,true);
+      path(panel);
+    } else peach(0,0,1);
+    oval(0,0,75,75,null,cyan,3);
+    const angle = -PI/2 - (1-u)**3*PI;
+    oval(75*Math.cos(angle),75*Math.sin(angle),4.5,4.5,white);
+    for (const side of [-1,1]) {
+      star(87*side,side*38,6+5*Math.sin(u*PI),gold);
+      star(94*side,-side*31,4,cyan);
     }
-    peach(-43, 162, 0.87);
-    const badge = (radius) =>
-      Array.from({ length: 6 }, (_, j) => [
-        50 + radius * Math.sin((j * PI) / 3),
-        154 - radius * Math.cos((j * PI) / 3),
-      ]);
-    poly(badge(43), "#142522", accent, 2);
-    poly(badge(38), accent + "16", accent + "9a", 1);
-    txt(rank, 50, 154, 45, accent);
-    rect(-62, 212, 124, 26, 13, accent + "12", accent + "50");
-    txt(title, 0, 225, 14, accent);
-    txt(headline, 0, 265, 25, white, "center", 900, w * 2 - 20);
-    txt(invite, 0, 298, 15, accent, "center", 600, w * 2 - 18);
+    c.restore();
+    rect(-34,279,68,23,12,"#f0c86e0a","#f6d9a5",1.6);
+    txt("LV."+result.level,0,291,16,"#ffe3b5");
+    txt(result.title,0,329,36,white,"center",900,2*w-30);
+    txt(result.headline,0,366,21,cyan,"center",800,2*w-24);
+    txt(result.line,0,393,15,"#ccdbd6","center",600,2*w-24);
+    const cardW = w-21;
     [
-      ["PERFECT", r.counts[0]],
-      ["MAX COMBO", r.best],
-      ["操作准确率", (score / (groups * 10)).toFixed(1) + "%"],
-      ["完成组数", r.groups + " / " + groups],
-    ].forEach(([label, v], j) => {
-      const x = (j % 2 ? 1 : -1) * (w / 2 + 3),
-        y = 362 + Math.floor(j / 2) * 86;
-      rect(x - w / 2 + 4, y - 39, w - 8, 78, 16, "#102522", "#2b524a");
-      txt(label, x, y - 18, 13, dim);
-      txt(v, x, y + 13, 26, [gold, cyan, cyan, apricot][j]);
+      ["本局得分", score, gold],
+      ["准确率", result.accuracy, cyan],
+      ["PERFECT", r.counts[0], white],
+      ["MAX COMBO", r.best, white],
+    ].forEach(([label,value,color],j)=>{
+      const x = (j%2 ? 1 : -1)*(cardW+9)/2, y = 440+66*Math.floor(j/2);
+      rect(x-cardW/2,y-29,cardW,58,14,"#102522","#365c52");
+      txt(label,x,y-14,13,dim,"center",700,cardW-10);
+      txt(value,x,y+10,26,color,"center",900,cardW-10);
     });
-    txt(
-      "GREAT  " +
-        r.counts[1] +
-        "     GOOD  " +
-        r.counts[2] +
-        "     MISS  " +
-        r.counts[3],
-      0,
-      516,
-      13,
-      dim,
-    );
-    rect(-w + 14, 536, 2 * w - 28, 1, 0, "#36534b");
-    txt("个人最佳  " + s.record, -w + 14, 560, 14, gold, "left");
-    txt("36 秒  ·  " + groups + " 组", w - 14, 560, 13, dim, "right");
+    txt(result.hint,0,555,14,result.level===10 ? gold : white,"center",700,2*w-20);
   }
   const playing = !feed && !end && !paused;
   const touching = feed && s.tapDownAt != null;
@@ -756,7 +752,7 @@ export function draw(c, app, s) {
   const label = feed
     ? "轻点夹住"
     : end
-      ? "选曲再来"
+      ? "再夹一次"
       : paused
         ? held
           ? "按住继续"
@@ -890,7 +886,7 @@ export function draw(c, app, s) {
   }
   rect(bx - bw * 0.29, by - 29, bw * 0.58, 5, 2.5, "#ffffff38");
   const caption =
-    label + (playing ? "  " + (Math.ceil(cycle.remaining * 10) / 10).toFixed(1) + " 秒" : feed ? "" : "  ›");
+    label + (playing ? "  " + (Math.ceil(cycle.remaining * 10) / 10).toFixed(1) + " 秒" : feed || end ? "" : "  ›");
   const maxTextWidth = pushed ? bw - 62 : bw - 28;
   if (playing)
     txt(caption, bx, by + 1.5, 24, "#10251f80", "center", 900, maxTextWidth);
@@ -898,14 +894,14 @@ export function draw(c, app, s) {
   const limit = band(670, 720) * 2;
   txt(
     end
-      ? "截图留纪念"
+      ? "截图晒出我的段位"
       : feed
         ? "音符触线时，轻点一次"
         : "呼气上提  ·  吸气放松  ·  别憋气",
     0,
-    682,
-    13,
-    white,
+    end ? 687 : 682,
+    end ? 15 : 13,
+    end ? cyan : white,
     "center",
     600,
     limit,
