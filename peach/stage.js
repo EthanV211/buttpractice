@@ -13,20 +13,12 @@ export const inside = (p, b) =>
   p.x <= b.x + b.width &&
   p.y >= b.y &&
   p.y <= b.y + b.height;
-const feedSinkSpeed = .27;
-const feedHeight = ms => 46 + ms * .047;
-export const feedSinkDuration = ms => feedHeight(ms) / feedSinkSpeed;
-
-// The Feed note continues behind the rail after landing. Clip its visible
-// geometry directly because some hosts ignore Canvas clip().
-export function feedNoteBounds(cycle) {
+// Both scenes consume the note over its full chart duration.
+export function noteBounds(cycle, track) {
   if (!cycle.up && cycle.approach === null) return null;
-  const a = cycle.up ? 1 : cycle.approach;
-  const head = cycle.up ? 564 + cycle.position * feedSinkSpeed : 270 + 294 * a * (.6 + .4*a);
-  const height = feedHeight(cycle.noteMs) * (.55 + .45*a);
-  const tail = head - height;
-  if (tail >= 564) return null;
-  return { top: Math.max(258,tail), bottom: Math.min(564,head) };
+  const length = Math.max(60, 280 * cycle.noteMs / Math.max(...track.holds, 2800));
+  const bottom = cycle.up ? 564 : 270 + 294 * cycle.approach;
+  return { top: bottom - length * (cycle.up ? 1 - cycle.progress : 1), bottom };
 }
 
 const ease = u => (1 - Math.cos(PI * Math.min(1, Math.max(0, u)))) / 2;
@@ -510,14 +502,10 @@ export function draw(c, app, s) {
           W((y + b) / 2) * 1.1,
         );
     }
-    const length = Math.max(60, 280 * cycle.noteMs / Math.max(...track.holds, 2800));
-    if (feed) {
-      const bounds = feedNoteBounds(cycle);
-      if (bounds) note(bounds.top, bounds.bottom, "#e7ab80", "点一下");
-    } else if (up) note(564 - length * (1 - f), 564, "#e7ab80", "夹住");
-    else if (cycle.approach !== null) {
-      const bottom = 270 + 294 * cycle.approach;
-      note(bottom - length, bottom, "#e7ab80", "夹住");
+    const bounds = noteBounds(cycle, track);
+    if (bounds) {
+      const prompt = feed ? (t < r.sinkUntil ? "" : "点一下") : "夹住";
+      note(bounds.top, bounds.bottom, "#e7ab80", prompt);
     }
     // Light the whole contact bar while the apricot note is being consumed.
     if (up || warmth > 0) {

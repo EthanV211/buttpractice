@@ -1,4 +1,4 @@
-import { draw, inside, feedSinkDuration } from "../stage.js";
+import { draw, inside } from "../stage.js";
 import { orbit, tracks } from "../tracks.js";
 import { applyResult, DURATION, LEAD, round } from "../rhythm.js";
 
@@ -70,7 +70,7 @@ export function createScene() {
     const arrival = LEAD + r.track.starts[next];
     const delta = Math.abs(at - arrival);
     if (delta <= WINDOW) {
-      r.sinkUntil = arrival + feedSinkDuration(r.track.holds[next]);
+      r.sinkUntil = arrival + r.track.holds[next];
       next++;
       applyResult(r, delta <= 100 ? 0 : 1, t);
       app.vibrate();

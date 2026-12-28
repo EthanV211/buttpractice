@@ -239,9 +239,9 @@ for (const item of tracks) {
   assert.equal(feedEvent("pointerup",195,628), undefined);
   feedFrame(50);
   assert.deepEqual(tapStyle, pressedStyle);
-  assert.ok(labels.includes("PERFECT"));
+  assert.ok(labels.includes("PERFECT") && !labels.includes("点一下"));
   pressFeed(195,500);
-  feedFrame(Math.floor(feedSinkDuration(item.holds[0])) - 51);
+  feedFrame(item.holds[0] - 51);
   assert.deepEqual(tapStyle,pressedStyle);
   feedFrame(2);
   assert.equal(tapStyle[1],idleStyle[1]);
@@ -309,7 +309,7 @@ for (let n=2; n<=8; n++) {
 }
 feed.unmount();
 
-import { draw, feedNoteBounds, feedSinkDuration, breathMix } from "./peach/stage.js";
+import { draw, noteBounds, breathMix } from "./peach/stage.js";
 for (const track of tracks) {
   for (const start of track.starts) {
     const release = 1000+start+track.holds[track.starts.indexOf(start)];
@@ -318,16 +318,16 @@ for (const track of tracks) {
     assert.equal(colorAt(0),1);
     assert.ok(colorAt(150) > colorAt(290) && colorAt(290) > colorAt(430));
     assert.equal(colorAt(580),0);
-    const bounds = dt => feedNoteBounds(cycleAt(1000+start+dt,false,track));
+    const bounds = dt => noteBounds(cycleAt(1000+start+dt,false,track),track);
     assert.ok(bounds(-1).bottom < 564);
     assert.ok(Math.abs(bounds(-1).top-bounds(0).top)<1);
     assert.equal(bounds(0).bottom,564);
     assert.equal(bounds(200).bottom,564);
     assert.ok(bounds(0).top < bounds(100).top && bounds(100).top < bounds(200).top);
-    const clear = feedSinkDuration(track.holds[track.starts.indexOf(start)]);
-    assert.ok(bounds(clear-1));
-    assert.equal(bounds(clear+1),null);
-    assert.ok(!bounds(600) || bounds(600).bottom < 300); // A new note can already be approaching.
+    const clear = release - 1000 - start;
+    assert.equal(bounds(clear/2).top, (bounds(0).top + 564)/2);
+    assert.ok(bounds(clear-1).top > 563);
+    assert.ok(!bounds(clear) || bounds(clear).bottom === 270);
   }
 }
 for (const min of tiers) {
