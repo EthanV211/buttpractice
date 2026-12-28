@@ -734,20 +734,25 @@ export function draw(c, app, s) {
     txt("36 秒  ·  " + groups + " 组", w - 14, 560, 13, dim, "right");
   }
   const playing = !feed && !end && !paused;
-  const pushed = playing && held;
+  const touching = feed && s.tapDownAt != null;
   const since = playing || feed
-      ? t - (r.pressAt ?? -1000)
+      ? t - (touching ? s.tapDownAt : r.pressAt ?? -1000)
       : 1000;
+  // Keep even a very short Feed tap visible without replaying the press on release.
+  const tapPressed = feed && (touching || since < 145);
+  const pushed = tapPressed || (playing && held);
   const wave = Math.min(1, Math.max(0, since / 470));
   const impact = (1 - wave) ** 2;
   const active = pushed || wave < 1;
   const bx = (button.cx - cx) / k,
-    by = (button.cy - top) / k + (pushed ? 5 : 0);
-  const bw = (button.width / k) * (pushed ? 0.975 - 0.03 * impact : 1);
-  const warm = playing && held;
+    by = (button.cy - top) / k + (tapPressed ? 7 : pushed ? 5 : 0);
+  const bw = (button.width / k) * (tapPressed ? .92 : pushed ? 0.975 - 0.03 * impact : 1);
+  const warm = pushed;
   const fill = playing ? r.fill : 0;
   const base = warm ? "#8a4226" : "#2b594f";
-  const surface = ["#5da38d", "#468673", "#306b58"];
+  const surface = tapPressed
+    ? ["#ffda94", "#ffab61", "#ec7540"]
+    : ["#5da38d", "#468673", "#306b58"];
   const label = feed
     ? "轻点夹住"
     : end
@@ -781,7 +786,7 @@ export function draw(c, app, s) {
         light,
       );
     }
-    if (wave < 1) {
+    if (!touching && wave < 1) {
       const reach = 4 + 20 * (1 - impact);
       c.globalAlpha = 1 - wave;
       rect(
@@ -889,7 +894,7 @@ export function draw(c, app, s) {
   const maxTextWidth = pushed ? bw - 62 : bw - 28;
   if (playing)
     txt(caption, bx, by + 1.5, 24, "#10251f80", "center", 900, maxTextWidth);
-  txt(caption, bx, by, 24, "#ffffff", "center", 900, maxTextWidth);
+  txt(caption, bx, by, tapPressed ? 26 : 24, tapPressed ? ink : "#ffffff", "center", 900, maxTextWidth);
   const limit = band(670, 720) * 2;
   txt(
     end

@@ -167,6 +167,7 @@ globalThis.Audio = class {
 let clock = 0;
 globalThis.performance = { now: () => clock };
 const labels = [];
+let tapStyle;
 const noop = () => {};
 const gradient = () => ({ addColorStop: noop });
 const ctx = new Proxy({
@@ -174,7 +175,10 @@ const ctx = new Proxy({
   measureText: () => ({ width: 30 }),
   createLinearGradient: gradient,
   createRadialGradient: gradient,
-  fillText: text => labels.push(text),
+  fillText(text, x, y) {
+    labels.push(text);
+    if (text === "轻点夹住") tapStyle = [y, this.fillStyle];
+  },
 }, { get: (obj, key) => obj[key] ?? noop });
 import { createScene as createFeed } from "./peach/scenes/feed.js";
 const app = {
@@ -207,15 +211,24 @@ function feedEvent(type, x=195, y=500) {
   return feed.onPointer(type, {x,y}, {pointerId:1});
 }
 assert.ok(labels.includes("点击换歌") && labels.includes("轻点夹住"));
+const idleStyle = tapStyle;
 for (const item of tracks) {
   assert.equal(app.store.track, item);
   feedFrame(1000 + item.starts[0]);
   onlyMusic(item.id);
   assert.ok(labels.includes("点一下"));
-  assert.equal(pressFeed(195,500), undefined);
+  feedEvent("pointerdown",195,628);
+  feedFrame(0);
+  assert.ok(tapStyle[0] > idleStyle[0] && tapStyle[1] !== idleStyle[1]);
+  assert.ok(!labels.includes("PERFECT") && labels.includes("COMBO 0"));
+  const pressedStyle = tapStyle;
+  assert.equal(feedEvent("pointerup",195,628), undefined);
+  feedFrame(50);
+  assert.deepEqual(tapStyle, pressedStyle);
   assert.ok(labels.includes("PERFECT"));
   pressFeed(195,500);
-  feedFrame(400);
+  feedFrame(350);
+  assert.deepEqual(tapStyle,idleStyle);
   assert.ok(labels.includes("1000") && labels.includes("COMBO 1"));
   assert.ok(!labels.some(s => s === "COMBO" || s.includes("按住")));
   pressFeed(75,27);
@@ -224,11 +237,15 @@ for (const item of tracks) {
 }
 assert.equal(app.store.track, tracks[0]);
 feedEvent("pointerdown",75,27);
+feedFrame(0);
+assert.deepEqual(tapStyle,idleStyle);
 feedFrame(500);
 feedEvent("pointerup",75,27);
 assert.equal(app.store.track, tracks[0]);
 feedEvent("pointerdown",195,628);
 feedEvent("pointermove",195,580);
+feedFrame(0);
+assert.deepEqual(tapStyle,idleStyle);
 assert.equal(feedEvent("pointerup",195,628), undefined);
 feedFrame(500);
 feedEvent("pointerdown");

@@ -65,7 +65,7 @@ export function createScene() {
 
   function tap(at) {
     play(); // A user gesture can unlock audio if autoplay was denied.
-    r.pressAt = t;
+    r.pressAt = at;
     r.participating = true;
     const arrival = LEAD + r.track.starts[next];
     const delta = Math.abs(at - arrival);
@@ -101,7 +101,9 @@ export function createScene() {
       return true;
     },
     render(c) {
-      areas = draw(c, app, { mode: "feed", t, r });
+      // Preview contact immediately. Only a valid release commits the tap.
+      const tapDownAt = press?.action === "tap" ? press.at : null;
+      areas = draw(c, app, { mode: "feed", t, r, tapDownAt });
     },
     onPointer(type, p, e) {
       if (!areas) return;
